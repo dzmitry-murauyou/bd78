@@ -27,8 +27,8 @@ public sealed class CreateTableDialog : Form
         _existingTables = existingTables;
 
         Text = "Создание новой таблицы";
-        Size = new Size(860, 600);
-        MinimumSize = new Size(780, 520);
+        Size = new Size(920, 640);
+        MinimumSize = new Size(800, 560);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
@@ -36,40 +36,83 @@ public sealed class CreateTableDialog : Form
         var header = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 48,
-            BackColor = UiTheme.HeaderBg,
-            Padding = new Padding(14, 8, 14, 8)
+            Height = 56,
+            BackColor = UiTheme.SidebarBg,
+            Padding = new Padding(18, 10, 18, 10)
         };
         header.Controls.Add(new Label
         {
             Text = "Конструктор новой таблицы PostgreSQL",
             ForeColor = Color.White,
-            Font = UiTheme.TitleFont,
+            Font = UiTheme.PageTitleFont,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft
         });
 
-        var topPanel = new Panel { Dock = DockStyle.Top, Height = 56, Padding = new Padding(14, 12, 14, 6) };
-        var lblTbl = new Label { Text = "Имя новой таблицы:", AutoSize = true, Left = 14, Top = 18 };
-        _txtTableName.Left = 170;
-        _txtTableName.Top = 14;
-        _txtTableName.Width = 280;
-        _txtTableName.PlaceholderText = "например: inventory";
-        topPanel.Controls.Add(lblTbl);
-        topPanel.Controls.Add(_txtTableName);
-
-        var addBox = new GroupBox
+        var bodyWrap = new Panel
         {
-            Text = "Добавить столбец",
-            Dock = DockStyle.Top,
-            Height = 148,
-            Padding = new Padding(10)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(14)
         };
 
-        _txtColName.SetBounds(16, 44, 160, 26);
-        _txtColName.PlaceholderText = "Имя столбца";
+        // Top card: table name
+        var topCard = UiTheme.CreateCard(new Padding(14, 10, 14, 10));
+        topCard.Dock = DockStyle.Top;
+        topCard.Height = 54;
 
-        _cmbType.SetBounds(184, 44, 155, 26);
+        var topRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1
+        };
+        topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        topRow.Controls.Add(new Label
+        {
+            Text = "Имя новой таблицы:",
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = UiTheme.BoldFont
+        }, 0, 0);
+        _txtTableName.Anchor = AnchorStyles.Left;
+        _txtTableName.Width = 320;
+        _txtTableName.PlaceholderText = "например: inventory";
+        topRow.Controls.Add(_txtTableName, 1, 0);
+        topCard.Controls.Add(topRow);
+
+        // Middle card: add column form (fully responsive TableLayoutPanel)
+        var addCardWrap = new Panel { Dock = DockStyle.Top, Height = 152, Padding = new Padding(0, 10, 0, 10) };
+        var addCard = UiTheme.CreateCard(new Padding(14, 10, 14, 10));
+        addCard.Dock = DockStyle.Fill;
+
+        var formLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 5,
+            RowCount = 3
+        };
+        formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+        formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+        formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18));
+        formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+        formLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18));
+        formLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        formLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        formLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+
+        formLayout.Controls.Add(new Label { Text = "Имя столбца", Dock = DockStyle.Fill, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted }, 0, 0);
+        formLayout.Controls.Add(new Label { Text = "Тип данных", Dock = DockStyle.Fill, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted }, 1, 0);
+        formLayout.Controls.Add(new Label { Text = "DEFAULT", Dock = DockStyle.Fill, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted }, 2, 0);
+        formLayout.Controls.Add(new Label { Text = "Внешний ключ (таблица)", Dock = DockStyle.Fill, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted }, 3, 0);
+        formLayout.Controls.Add(new Label { Text = "Поле FK", Dock = DockStyle.Fill, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted }, 4, 0);
+
+        _txtColName.Dock = DockStyle.Fill;
+        _txtColName.Margin = new Padding(0, 2, 8, 2);
+        _txtColName.PlaceholderText = "column_name";
+
+        _cmbType.Dock = DockStyle.Fill;
+        _cmbType.Margin = new Padding(0, 2, 8, 2);
         _cmbType.DropDownStyle = ComboBoxStyle.DropDown;
         _cmbType.Items.AddRange(new object[]
         {
@@ -78,62 +121,86 @@ public sealed class CreateTableDialog : Form
         });
         _cmbType.Text = "VARCHAR(100)";
 
-        _txtDefault.SetBounds(348, 44, 140, 26);
-        _txtDefault.PlaceholderText = "DEFAULT (опц.)";
+        _txtDefault.Dock = DockStyle.Fill;
+        _txtDefault.Margin = new Padding(0, 2, 8, 2);
+        _txtDefault.PlaceholderText = "опционально";
 
-        _cmbFkTable.SetBounds(498, 44, 150, 26);
+        _cmbFkTable.Dock = DockStyle.Fill;
+        _cmbFkTable.Margin = new Padding(0, 2, 8, 2);
         _cmbFkTable.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbFkTable.Items.Add("(без FK)");
         foreach (var t in _existingTables)
             _cmbFkTable.Items.Add(t);
         _cmbFkTable.SelectedIndex = 0;
 
-        _txtFkColumn.SetBounds(656, 44, 130, 26);
-        _txtFkColumn.PlaceholderText = "Поле FK (напр. id)";
+        _txtFkColumn.Dock = DockStyle.Fill;
+        _txtFkColumn.Margin = new Padding(0, 2, 0, 2);
         _txtFkColumn.Text = "id";
         _txtFkColumn.Enabled = false;
         _cmbFkTable.SelectedIndexChanged += (_, _) => _txtFkColumn.Enabled = _cmbFkTable.SelectedIndex > 0;
 
-        addBox.Controls.Add(new Label { Text = "Имя столбца", Left = 16, Top = 24, AutoSize = true });
-        addBox.Controls.Add(new Label { Text = "Тип данных", Left = 184, Top = 24, AutoSize = true });
-        addBox.Controls.Add(new Label { Text = "Значение по умолчанию", Left = 348, Top = 24, AutoSize = true });
-        addBox.Controls.Add(new Label { Text = "Внешний ключ (таблица)", Left = 498, Top = 24, AutoSize = true });
-        addBox.Controls.Add(new Label { Text = "Поле FK", Left = 656, Top = 24, AutoSize = true });
+        formLayout.Controls.Add(_txtColName, 0, 1);
+        formLayout.Controls.Add(_cmbType, 1, 1);
+        formLayout.Controls.Add(_txtDefault, 2, 1);
+        formLayout.Controls.Add(_cmbFkTable, 3, 1);
+        formLayout.Controls.Add(_txtFkColumn, 4, 1);
 
-        addBox.Controls.Add(_txtColName);
-        addBox.Controls.Add(_cmbType);
-        addBox.Controls.Add(_txtDefault);
-        addBox.Controls.Add(_cmbFkTable);
-        addBox.Controls.Add(_txtFkColumn);
-
+        var flagsAndBtns = new Panel { Dock = DockStyle.Fill };
+        var flagsFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(0, 8, 0, 0), WrapContents = false };
         _chkPk.Text = "PRIMARY KEY";
-        _chkPk.SetBounds(16, 86, 120, 24);
-        _chkIdentity.Text = "Автоинкремент (IDENTITY)";
-        _chkIdentity.SetBounds(142, 86, 200, 24);
+        _chkPk.AutoSize = true;
+        _chkPk.Margin = new Padding(0, 4, 14, 0);
+        _chkIdentity.Text = "IDENTITY";
+        _chkIdentity.AutoSize = true;
+        _chkIdentity.Margin = new Padding(0, 4, 14, 0);
         _chkNotNull.Text = "NOT NULL";
-        _chkNotNull.SetBounds(350, 86, 95, 24);
+        _chkNotNull.AutoSize = true;
+        _chkNotNull.Margin = new Padding(0, 4, 14, 0);
         _chkUnique.Text = "UNIQUE";
-        _chkUnique.SetBounds(452, 86, 85, 24);
+        _chkUnique.AutoSize = true;
+        _chkUnique.Margin = new Padding(0, 4, 0, 0);
 
-        var btnAddCol = UiTheme.CreateButton("Добавить столбец", UiTheme.PrimaryBtn, 160, 30);
-        btnAddCol.Location = new Point(550, 82);
-        btnAddCol.Click += (_, _) => AddColumnToGrid();
+        flagsFlow.Controls.Add(_chkPk);
+        flagsFlow.Controls.Add(_chkIdentity);
+        flagsFlow.Controls.Add(_chkNotNull);
+        flagsFlow.Controls.Add(_chkUnique);
 
-        var btnRemoveCol = UiTheme.CreateButton("Удалить выбранный", UiTheme.DangerBtn, 160, 30);
-        btnRemoveCol.Location = new Point(718, 82);
+        var btnsFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            Width = 310,
+            FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(0, 4, 0, 0),
+            WrapContents = false
+        };
+        var btnRemoveCol = UiTheme.CreateSecondaryButton("Удалить выбранный", 150, 32);
+        btnRemoveCol.Margin = new Padding(0);
         btnRemoveCol.Click += (_, _) => RemoveSelectedColumn();
 
-        addBox.Controls.Add(_chkPk);
-        addBox.Controls.Add(_chkIdentity);
-        addBox.Controls.Add(_chkNotNull);
-        addBox.Controls.Add(_chkUnique);
-        addBox.Controls.Add(btnAddCol);
-        addBox.Controls.Add(btnRemoveCol);
+        var btnAddCol = UiTheme.CreateButton("+ Добавить столбец", UiTheme.PrimaryBtn, 148, 32);
+        btnAddCol.Click += (_, _) => AddColumnToGrid();
+
+        btnsFlow.Controls.Add(btnRemoveCol);
+        btnsFlow.Controls.Add(btnAddCol);
+
+        flagsAndBtns.Controls.Add(flagsFlow);
+        flagsAndBtns.Controls.Add(btnsFlow);
+
+        formLayout.Controls.Add(flagsAndBtns, 0, 2);
+        formLayout.SetColumnSpan(flagsAndBtns, 5);
+
+        addCard.Controls.Add(formLayout);
+        addCardWrap.Controls.Add(addCard);
+
+        // Bottom card: grid of columns
+        var gridCard = UiTheme.CreateCard(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
 
         UiTheme.StyleGrid(_gridCols);
         _gridCols.Dock = DockStyle.Fill;
+        _gridCols.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         _gridCols.Columns.Add("Name", "Столбец");
-        _gridCols.Columns.Add("Type", "Тип");
+        _gridCols.Columns.Add("Type", "Тип данных");
         _gridCols.Columns.Add("PK", "PK");
         _gridCols.Columns.Add("Identity", "Авто");
         _gridCols.Columns.Add("NotNull", "NOT NULL");
@@ -151,20 +218,23 @@ public sealed class CreateTableDialog : Form
         });
         RefreshGrid();
 
-        var centerPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 6, 14, 6) };
-        centerPanel.Controls.Add(_gridCols);
+        gridCard.Controls.Add(_gridCols);
+
+        bodyWrap.Controls.Add(gridCard);
+        bodyWrap.Controls.Add(addCardWrap);
+        bodyWrap.Controls.Add(topCard);
 
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 52,
+            Height = 56,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(14, 8, 14, 8),
+            Padding = new Padding(16, 10, 16, 10),
             BackColor = Color.White
         };
 
-        var btnCreate = UiTheme.CreateButton("Создать таблицу", UiTheme.SuccessBtn, 165);
-        var btnCancel = UiTheme.CreateButton("Отмена", UiTheme.NeutralBtn, 100);
+        var btnCreate = UiTheme.CreateButton("Создать таблицу", UiTheme.SuccessBtn, 160, 36);
+        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
         btnCreate.Click += OnCreateClick;
         btnCancel.Click += (_, _) =>
         {
@@ -175,9 +245,7 @@ public sealed class CreateTableDialog : Form
         footer.Controls.Add(btnCreate);
         footer.Controls.Add(btnCancel);
 
-        Controls.Add(centerPanel);
-        Controls.Add(addBox);
-        Controls.Add(topPanel);
+        Controls.Add(bodyWrap);
         Controls.Add(footer);
         Controls.Add(header);
     }
@@ -242,7 +310,7 @@ public sealed class CreateTableDialog : Form
         {
             var fkText = !string.IsNullOrWhiteSpace(c.ForeignTable)
                 ? $"{c.ForeignTable}({c.ForeignColumn})"
-                : "-";
+                : "—";
             _gridCols.Rows.Add(
                 c.Name,
                 c.SqlType,

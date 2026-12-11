@@ -11,6 +11,7 @@ public sealed class ConnectionDialog : Form
     private readonly TextBox _txtSchema = new();
     private readonly TextBox _txtUsername = new();
     private readonly TextBox _txtPassword = new();
+    private readonly CheckBox _chkShowPass = new();
     private readonly CheckBox _chkRemember = new();
     private readonly TextBox _txtPgBin = new();
     private readonly Label _lblStatus = new();
@@ -24,9 +25,9 @@ public sealed class ConnectionDialog : Form
     {
         ResultSettings = initialSettings.Clone();
 
-        Text = "Подключение к базе данных PostgreSQL";
-        Size = new Size(560, 470);
-        MinimumSize = new Size(520, 440);
+        Text = "Подключение к PostgreSQL";
+        Size = new Size(560, 520);
+        MinimumSize = new Size(520, 490);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -37,27 +38,43 @@ public sealed class ConnectionDialog : Form
         var header = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 56,
-            BackColor = UiTheme.HeaderBg,
-            Padding = new Padding(16, 10, 16, 10)
+            Height = 68,
+            BackColor = UiTheme.SidebarBg,
+            Padding = new Padding(20, 12, 20, 12)
         };
         header.Controls.Add(new Label
         {
-            Text = "Параметры подключения к PostgreSQL",
+            Text = "Подключение к базе данных",
             ForeColor = Color.White,
-            Font = UiTheme.TitleFont,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            Font = UiTheme.PageTitleFont,
+            Dock = DockStyle.Top,
+            Height = 24
         });
+        header.Controls.Add(new Label
+        {
+            Text = "Введите параметры вашего сервера PostgreSQL",
+            ForeColor = UiTheme.SidebarMuted,
+            Font = UiTheme.SmallFont,
+            Dock = DockStyle.Bottom,
+            Height = 16
+        });
+
+        var bodyWrap = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16)
+        };
+
+        var card = UiTheme.CreateCard(new Padding(16, 12, 16, 10));
+        card.Dock = DockStyle.Fill;
 
         var table = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(18, 14, 18, 8),
             ColumnCount = 2,
             RowCount = 9
         };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         _txtHost.Dock = DockStyle.Fill;
@@ -77,25 +94,30 @@ public sealed class ConnectionDialog : Form
         _txtUsername.Dock = DockStyle.Fill;
         _txtUsername.Text = ResultSettings.Username;
 
+        var passRow = new Panel { Dock = DockStyle.Fill, Height = 28 };
         _txtPassword.Dock = DockStyle.Fill;
         _txtPassword.UseSystemPasswordChar = true;
         _txtPassword.Text = ResultSettings.Password;
+        _chkShowPass.Text = "Показать";
+        _chkShowPass.Dock = DockStyle.Right;
+        _chkShowPass.Width = 88;
+        _chkShowPass.Padding = new Padding(8, 0, 0, 0);
+        _chkShowPass.CheckedChanged += (_, _) => _txtPassword.UseSystemPasswordChar = !_chkShowPass.Checked;
+        passRow.Controls.Add(_txtPassword);
+        passRow.Controls.Add(_chkShowPass);
 
-        _chkRemember.Text = "Сохранить пароль локально в connection_settings.json";
+        _chkRemember.Text = "Сохранить пароль локально";
         _chkRemember.AutoSize = true;
         _chkRemember.Checked = ResultSettings.RememberPassword;
 
-        var pgPanel = new Panel { Dock = DockStyle.Fill, Height = 30 };
+        var pgPanel = new Panel { Dock = DockStyle.Fill, Height = 28 };
         _txtPgBin.Dock = DockStyle.Fill;
         _txtPgBin.Text = string.IsNullOrWhiteSpace(ResultSettings.PgBinPath)
             ? (BackupService.DetectPgBinDirectory() ?? string.Empty)
             : ResultSettings.PgBinPath;
-        var btnBrowsePg = new Button
-        {
-            Text = "Обзор...",
-            Dock = DockStyle.Right,
-            Width = 84
-        };
+        var btnBrowsePg = UiTheme.CreateSecondaryButton("Обзор...", 84, 26);
+        btnBrowsePg.Dock = DockStyle.Right;
+        btnBrowsePg.Margin = new Padding(6, 0, 0, 0);
         btnBrowsePg.Click += (_, _) => BrowsePgBin();
         pgPanel.Controls.Add(_txtPgBin);
         pgPanel.Controls.Add(btnBrowsePg);
@@ -105,28 +127,34 @@ public sealed class ConnectionDialog : Form
         AddRow(table, 2, "База данных:", _txtDatabase);
         AddRow(table, 3, "Схема (Schema):", _txtSchema);
         AddRow(table, 4, "Пользователь:", _txtUsername);
-        AddRow(table, 5, "Пароль:", _txtPassword);
+        AddRow(table, 5, "Пароль:", passRow);
         AddRow(table, 6, string.Empty, _chkRemember);
         AddRow(table, 7, "Папка bin PostgreSQL:", pgPanel);
 
+        table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _lblStatus.Dock = DockStyle.Fill;
         _lblStatus.ForeColor = UiTheme.TextMuted;
+        _lblStatus.Font = UiTheme.SmallFont;
+        _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         _lblStatus.AutoEllipsis = true;
         table.Controls.Add(_lblStatus, 0, 8);
         table.SetColumnSpan(_lblStatus, 2);
 
+        card.Controls.Add(table);
+        bodyWrap.Controls.Add(card);
+
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 54,
+            Height = 56,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(14, 8, 14, 8),
+            Padding = new Padding(16, 10, 16, 10),
             BackColor = Color.White
         };
 
-        _btnConnect = UiTheme.CreateButton("Подключиться", UiTheme.SuccessBtn, 145);
-        _btnTest = UiTheme.CreateButton("Проверить связь", UiTheme.PrimaryBtn, 155);
-        _btnCancel = UiTheme.CreateButton("Отмена", UiTheme.NeutralBtn, 100);
+        _btnConnect = UiTheme.CreateButton("Подключиться", UiTheme.SuccessBtn, 140, 36);
+        _btnTest = UiTheme.CreateSecondaryButton("Проверить связь", 145, 36);
+        _btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
 
         _btnConnect.Click += async (_, _) => await OnConnectAsync();
         _btnTest.Click += async (_, _) => await OnTestAsync();
@@ -140,7 +168,7 @@ public sealed class ConnectionDialog : Form
         footer.Controls.Add(_btnCancel);
         footer.Controls.Add(_btnTest);
 
-        Controls.Add(table);
+        Controls.Add(bodyWrap);
         Controls.Add(footer);
         Controls.Add(header);
 
@@ -150,7 +178,7 @@ public sealed class ConnectionDialog : Form
 
     private static void AddRow(TableLayoutPanel table, int rowIndex, string labelText, Control control)
     {
-        table.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        table.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         var lbl = new Label
         {
             Text = labelText,
@@ -166,7 +194,7 @@ public sealed class ConnectionDialog : Form
     {
         using var fbd = new FolderBrowserDialog
         {
-            Description = "Выберите папку bin установленного PostgreSQL (содержащую pg_dump.exe и pg_restore.exe)"
+            Description = "Выберите папку bin PostgreSQL (содержащую pg_dump.exe и pg_restore.exe)"
         };
         if (Directory.Exists(_txtPgBin.Text))
             fbd.SelectedPath = _txtPgBin.Text;

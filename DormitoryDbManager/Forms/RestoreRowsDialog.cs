@@ -13,21 +13,40 @@ public sealed class RestoreRowsDialog : Form
     {
         _snapshot = snapshot;
 
-        Text = $"Выбор строк для восстановления — {snapshot.TableName}";
-        Size = new Size(820, 520);
-        MinimumSize = new Size(640, 400);
+        Text = $"Восстановление строк — {snapshot.TableName}";
+        Size = new Size(880, 560);
+        MinimumSize = new Size(680, 420);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
 
-        var topInfo = new Label
+        var header = new Panel
         {
-            Text = $"Строк в резервной копии: {snapshot.Rows.Count}. Выделите нужные строки (Ctrl/Shift) или нажмите «Восстановить все».",
             Dock = DockStyle.Top,
-            Height = 36,
-            Padding = new Padding(12, 8, 12, 4),
-            ForeColor = UiTheme.TextMain
+            Height = 68,
+            BackColor = UiTheme.SidebarBg,
+            Padding = new Padding(18, 12, 18, 12)
         };
+        header.Controls.Add(new Label
+        {
+            Text = $"Выбор строк для восстановления — {snapshot.TableName}",
+            ForeColor = Color.White,
+            Font = UiTheme.PageTitleFont,
+            Dock = DockStyle.Top,
+            Height = 24
+        });
+        header.Controls.Add(new Label
+        {
+            Text = $"Строк в снимке: {snapshot.Rows.Count}. Выделите нужные строки (Ctrl/Shift) или нажмите «Восстановить все».",
+            ForeColor = UiTheme.SidebarMuted,
+            Font = UiTheme.SmallFont,
+            Dock = DockStyle.Bottom,
+            Height = 16
+        });
+
+        var bodyWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14) };
+        var card = UiTheme.CreateCard(new Padding(1));
+        card.Dock = DockStyle.Fill;
 
         UiTheme.StyleGrid(_grid);
         _grid.Dock = DockStyle.Fill;
@@ -35,9 +54,7 @@ public sealed class RestoreRowsDialog : Form
 
         var cols = snapshot.Columns.OrderBy(c => c.OrdinalPosition).ToList();
         foreach (var col in cols)
-        {
             _grid.Columns.Add(col.Name, col.Name);
-        }
 
         foreach (var rowDict in snapshot.Rows)
         {
@@ -50,21 +67,23 @@ public sealed class RestoreRowsDialog : Form
             _grid.Rows.Add(vals);
         }
 
-        var center = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 4, 12, 4) };
-        center.Controls.Add(_grid);
+        card.Controls.Add(_grid);
+        bodyWrap.Controls.Add(card);
+
+        Shown += (_, _) => UiTheme.AutoFitGrid(_grid);
 
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 52,
+            Height = 56,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(12, 8, 12, 8),
+            Padding = new Padding(16, 10, 16, 10),
             BackColor = Color.White
         };
 
-        var btnRestoreSelected = UiTheme.CreateButton("Восстановить выбранные", UiTheme.SuccessBtn, 200);
-        var btnRestoreAll = UiTheme.CreateButton("Восстановить все", UiTheme.PrimaryBtn, 165);
-        var btnCancel = UiTheme.CreateButton("Отмена", UiTheme.NeutralBtn, 100);
+        var btnRestoreSelected = UiTheme.CreateButton("Восстановить выбранные", UiTheme.SuccessBtn, 200, 36);
+        var btnRestoreAll = UiTheme.CreateButton("Восстановить все", UiTheme.PrimaryBtn, 165, 36);
+        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
 
         btnRestoreSelected.Click += (_, _) =>
         {
@@ -102,8 +121,8 @@ public sealed class RestoreRowsDialog : Form
         footer.Controls.Add(btnRestoreAll);
         footer.Controls.Add(btnCancel);
 
-        Controls.Add(center);
-        Controls.Add(topInfo);
+        Controls.Add(bodyWrap);
         Controls.Add(footer);
+        Controls.Add(header);
     }
 }

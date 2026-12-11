@@ -15,7 +15,7 @@ public sealed class SaveQueryDialog : Form
     public SaveQueryDialog(string defaultTitle = "", string defaultDescription = "")
     {
         Text = "Сохранение запроса";
-        Size = new Size(490, 310);
+        Size = new Size(510, 350);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -23,22 +23,41 @@ public sealed class SaveQueryDialog : Form
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
 
+        var header = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 52,
+            BackColor = UiTheme.SidebarBg,
+            Padding = new Padding(18, 10, 18, 10)
+        };
+        header.Controls.Add(new Label
+        {
+            Text = "Сохранить запрос в библиотеку",
+            ForeColor = Color.White,
+            Font = UiTheme.PageTitleFont,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
+        });
+
+        var bodyWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14) };
+        var card = UiTheme.CreateCard(new Padding(16));
+        card.Dock = DockStyle.Fill;
+
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(16),
             ColumnCount = 2,
             RowCount = 3
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 125));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _txtTitle.Dock = DockStyle.Fill;
+        _txtTitle.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _txtTitle.Text = defaultTitle;
-        _txtCategory.Dock = DockStyle.Fill;
+        _txtCategory.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _txtCategory.Text = "Пользовательские запросы";
         _txtDescription.Dock = DockStyle.Fill;
         _txtDescription.Multiline = true;
@@ -48,20 +67,23 @@ public sealed class SaveQueryDialog : Form
         layout.Controls.Add(_txtTitle, 1, 0);
         layout.Controls.Add(new Label { Text = "Категория:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
         layout.Controls.Add(_txtCategory, 1, 1);
-        layout.Controls.Add(new Label { Text = "Описание:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft }, 0, 2);
+        layout.Controls.Add(new Label { Text = "Описание:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopLeft, Padding = new Padding(0, 6, 0, 0) }, 0, 2);
         layout.Controls.Add(_txtDescription, 1, 2);
+
+        card.Controls.Add(layout);
+        bodyWrap.Controls.Add(card);
 
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 52,
+            Height = 56,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(14, 8, 14, 8),
+            Padding = new Padding(16, 10, 16, 10),
             BackColor = Color.White
         };
 
-        var btnSave = UiTheme.CreateButton("Сохранить", UiTheme.SuccessBtn, 120);
-        var btnCancel = UiTheme.CreateButton("Отмена", UiTheme.NeutralBtn, 100);
+        var btnSave = UiTheme.CreateButton("Сохранить", UiTheme.SuccessBtn, 125, 36);
+        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
         btnSave.Click += (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(QueryTitle))
@@ -82,7 +104,8 @@ public sealed class SaveQueryDialog : Form
         footer.Controls.Add(btnSave);
         footer.Controls.Add(btnCancel);
 
-        Controls.Add(layout);
+        Controls.Add(bodyWrap);
         Controls.Add(footer);
+        Controls.Add(header);
     }
 }

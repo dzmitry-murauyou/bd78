@@ -11,12 +11,17 @@ public sealed class MainForm : Form
     private readonly QueryRepository _queryRepo;
     private readonly BackupService _backupService = new();
 
-    private readonly Label _lblConnInfo = new();
+    // Shell navigation & header
+    private readonly List<Button> _navButtons = new();
+    private readonly List<Panel> _navIndicators = new();
+    private readonly List<Panel> _pages = new();
+    private readonly Label _lblPageTitle = new();
+    private readonly Label _lblStatusBadge = new();
+    private readonly Label _lblConnStatusDot = new();
+    private readonly Label _lblConnSummary = new();
     private readonly ComboBox _cmbSchema = new();
-    private readonly ToolStripStatusLabel _statusLabel = new();
-    private readonly TabControl _tabs = new();
 
-    // Tab 1: Table Data
+    // Page 1: Table Data
     private readonly ComboBox _cmbDataTable = new();
     private readonly ComboBox _cmbFilterCol = new();
     private readonly ComboBox _cmbFilterOp = new();
@@ -25,25 +30,25 @@ public sealed class MainForm : Form
     private List<ColumnMetadata> _currentTableColumns = new();
     private DataTable? _currentTableData;
 
-    // Tab 2: DB Structure
+    // Page 2: DB Structure
     private readonly ListBox _lstStructTables = new();
     private readonly DataGridView _gridStructCols = new();
     private readonly CheckBox _chkDropTableCascade = new();
     private readonly CheckBox _chkDropColCascade = new();
     private List<ColumnMetadata> _selectedStructColumns = new();
 
-    // Tab 3: Prebuilt Lab 5 & Lab 6 Queries (Read-only SQL, no typing required)
+    // Page 3: Prebuilt Lab 5 & Lab 6 Queries
     private readonly ComboBox _cmbQueryCategory = new();
     private readonly ListBox _lstQueries = new();
     private readonly TextBox _txtQueryDesc = new();
     private readonly TextBox _txtQuerySqlReadOnly = new();
     private readonly DataGridView _gridQueryResult = new();
-    private readonly Button _btnDeleteUserQuery = UiTheme.CreateButton("Удалить пользовательский", UiTheme.DangerBtn, 195);
+    private readonly Button _btnDeleteUserQuery = UiTheme.CreateButton("Удалить", UiTheme.DangerBtn, 100, 32);
     private List<SavedQuery> _allQueries = new();
     private List<SavedQuery> _filteredQueries = new();
     private DataTable? _lastQueryResult;
 
-    // Tab 4: Visual Query Builder
+    // Page 4: Visual Query Builder
     private readonly ComboBox _cmbBuilderTable = new();
     private readonly CheckedListBox _chkBuilderCols = new();
     private readonly ComboBox _cmbBuilderWhereCol = new();
@@ -57,14 +62,13 @@ public sealed class MainForm : Form
     private List<ColumnMetadata> _builderColumns = new();
     private DataTable? _lastBuilderResult;
 
-    // Tab 5: Custom SQL / Transactions
+    // Page 5: Custom SQL / Transactions
     private readonly TextBox _txtCustomSql = new();
     private readonly CheckBox _chkCustomUseTx = new();
     private readonly DataGridView _gridCustomResult = new();
-    private readonly Label _lblCustomMeta = new();
     private DataTable? _lastCustomResult;
 
-    // Tab 6: Backup & Restore
+    // Page 6: Backup & Restore
     private readonly TextBox _txtPgBackupPath = new();
     private readonly ComboBox _cmbPgRestoreTable = new();
     private readonly TextBox _txtSnapshotPath = new();
@@ -74,69 +78,102 @@ public sealed class MainForm : Form
 
     private bool _suppressSchemaChange;
     private bool _isConnected;
+    private int _activePageIndex;
 
     public MainForm(ConnectionSettings initialSettings)
     {
         _db = new DatabaseService(initialSettings);
         _queryRepo = new QueryRepository();
 
-        Text = "АИС «Общежитие» — Управление базой данных PostgreSQL";
-        Size = new Size(1260, 800);
-        MinimumSize = new Size(1020, 680);
+        Text = "АИС «Общежитие» — PostgreSQL Manager";
+        Size = new Size(1340, 840);
+        MinimumSize = new Size(1080, 700);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
 
-        BuildLayout();
+        BuildWebShell();
         LoadQueriesList();
+        SelectPage(0);
 
         Shown += async (_, _) => await OnInitialShownAsync();
     }
 
-    private void BuildLayout()
+    private void BuildWebShell()
     {
-        // Header bar
-        var header = new Panel
+        // 1. Left Sidebar
+        var sidebar = new Panel
+        {
+            Dock = DockStyle.Left,
+            Width = 248,
+            BackColor = UiTheme.SidebarBg
+        };
+
+        var brandPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 60,
-            BackColor = UiTheme.HeaderBg,
-            Padding = new Padding(14, 10, 14, 10)
+            Height = 76,
+            Padding = new Padding(18, 16, 16, 12)
         };
-
-        var titleLbl = new Label
+        brandPanel.Controls.Add(new Label
         {
-            Text = "АИС «Общежитие» — База данных PostgreSQL",
+            Text = "АИС «Общежитие»",
             ForeColor = Color.White,
             Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-            AutoSize = true,
-            Left = 14,
-            Top = 8
-        };
-
-        _lblConnInfo.ForeColor = Color.FromArgb(203, 213, 225);
-        _lblConnInfo.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
-        _lblConnInfo.AutoSize = true;
-        _lblConnInfo.Left = 14;
-        _lblConnInfo.Top = 34;
-        _lblConnInfo.Text = "Не подключено";
-
-        var rightHeader = new FlowLayoutPanel
+            Dock = DockStyle.Top,
+            Height = 26
+        });
+        brandPanel.Controls.Add(new Label
         {
-            Dock = DockStyle.Right,
-            Width = 430,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
-            Padding = new Padding(0, 4, 0, 0),
-            BackColor = Color.Transparent
+            Text = "PostgreSQL Studio",
+            ForeColor = UiTheme.SidebarMuted,
+            Font = UiTheme.SmallFont,
+            Dock = DockStyle.Bottom,
+            Height = 18
+        });
+
+        // Connection card at bottom of sidebar
+        var connCardWrap = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 178,
+            Padding = new Padding(12)
+        };
+        var connCard = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UiTheme.SidebarCard,
+            Padding = new Padding(12)
         };
 
-        var btnReconnect = UiTheme.CreateButton("Подключение к БД...", UiTheme.PrimaryBtn, 175, 34);
-        btnReconnect.Click += async (_, _) => await ShowConnectionDialogAsync();
+        var statusRow = new Panel { Dock = DockStyle.Top, Height = 22 };
+        _lblConnStatusDot.Text = "● Не подключено";
+        _lblConnStatusDot.ForeColor = Color.FromArgb(248, 113, 113);
+        _lblConnStatusDot.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        _lblConnStatusDot.Dock = DockStyle.Fill;
+        statusRow.Controls.Add(_lblConnStatusDot);
 
-        _cmbSchema.Width = 145;
+        _lblConnSummary.Text = "Нажмите кнопку ниже\nдля входа в БД";
+        _lblConnSummary.ForeColor = UiTheme.SidebarMuted;
+        _lblConnSummary.Font = UiTheme.SmallFont;
+        _lblConnSummary.Dock = DockStyle.Top;
+        _lblConnSummary.Height = 36;
+        _lblConnSummary.AutoEllipsis = true;
+
+        var schemaRow = new Panel { Dock = DockStyle.Top, Height = 34, Padding = new Padding(0, 4, 0, 4) };
+        schemaRow.Controls.Add(new Label
+        {
+            Text = "Схема:",
+            ForeColor = UiTheme.SidebarText,
+            Font = UiTheme.SmallFont,
+            Left = 0,
+            Top = 8,
+            Width = 48
+        });
+        _cmbSchema.Left = 52;
+        _cmbSchema.Top = 4;
+        _cmbSchema.Width = 148;
         _cmbSchema.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbSchema.Margin = new Padding(6, 7, 10, 0);
         _cmbSchema.SelectedIndexChanged += async (_, _) =>
         {
             if (_suppressSchemaChange || _cmbSchema.SelectedItem is null)
@@ -146,102 +183,270 @@ public sealed class MainForm : Form
             UpdateConnectionBanner();
             await ReloadSchemaObjectsAsync();
         };
+        schemaRow.Controls.Add(_cmbSchema);
 
-        var lblSchema = new Label
+        var btnConn = UiTheme.CreateButton("Подключение к БД", UiTheme.PrimaryBtn, 198, 34);
+        btnConn.Dock = DockStyle.Bottom;
+        btnConn.Margin = new Padding(0);
+        btnConn.Click += async (_, _) => await ShowConnectionDialogAsync();
+
+        connCard.Controls.Add(btnConn);
+        connCard.Controls.Add(schemaRow);
+        connCard.Controls.Add(_lblConnSummary);
+        connCard.Controls.Add(statusRow);
+        connCardWrap.Controls.Add(connCard);
+
+        // Navigation menu items
+        var navStack = new Panel
         {
-            Text = "Схема:",
-            ForeColor = Color.White,
-            AutoSize = true,
-            Margin = new Padding(0, 10, 4, 0)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, 8, 0, 8)
         };
 
-        rightHeader.Controls.Add(btnReconnect);
-        rightHeader.Controls.Add(_cmbSchema);
-        rightHeader.Controls.Add(lblSchema);
+        var navItems = new[]
+        {
+            "Данные таблиц",
+            "Структура БД",
+            "Запросы ЛР №5 и №6",
+            "Конструктор запросов",
+            "SQL-редактор",
+            "Резервные копии"
+        };
 
-        header.Controls.Add(titleLbl);
-        header.Controls.Add(_lblConnInfo);
-        header.Controls.Add(rightHeader);
+        for (int i = navItems.Length - 1; i >= 0; i--)
+        {
+            int pageIdx = i;
+            var row = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 44,
+                BackColor = UiTheme.SidebarBg
+            };
 
-        // Status strip
-        var statusStrip = new StatusStrip { BackColor = Color.White };
-        _statusLabel.Text = "Ожидание подключения к PostgreSQL...";
-        statusStrip.Items.Add(_statusLabel);
+            var indicator = new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = 4,
+                BackColor = UiTheme.SidebarBg
+            };
 
-        // Tabs
-        _tabs.Dock = DockStyle.Fill;
-        _tabs.Padding = new Point(12, 6);
-        _tabs.TabPages.Add(BuildDataTab());
-        _tabs.TabPages.Add(BuildStructureTab());
-        _tabs.TabPages.Add(BuildPrebuiltQueriesTab());
-        _tabs.TabPages.Add(BuildQueryBuilderTab());
-        _tabs.TabPages.Add(BuildCustomSqlTab());
-        _tabs.TabPages.Add(BuildBackupTab());
+            var btn = new Button
+            {
+                Text = "   " + navItems[i],
+                Dock = DockStyle.Fill,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = UiTheme.SidebarBg,
+                ForeColor = UiTheme.SidebarText,
+                Font = new Font("Segoe UI", 10f, FontStyle.Regular),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            btn.FlatAppearance.MouseOverBackColor = UiTheme.SidebarHover;
+            btn.Click += (_, _) => SelectPage(pageIdx);
 
-        Controls.Add(_tabs);
-        Controls.Add(statusStrip);
-        Controls.Add(header);
+            row.Controls.Add(btn);
+            row.Controls.Add(indicator);
+            navStack.Controls.Add(row);
+
+            _navButtons.Insert(0, btn);
+            _navIndicators.Insert(0, indicator);
+        }
+
+        sidebar.Controls.Add(navStack);
+        sidebar.Controls.Add(connCardWrap);
+        sidebar.Controls.Add(brandPanel);
+
+        // 2. Right Main Content Shell
+        var mainShell = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UiTheme.PageBg
+        };
+
+        // Top white bar
+        var topBar = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 60,
+            BackColor = Color.White,
+            Padding = new Padding(22, 12, 22, 12)
+        };
+        topBar.Paint += (_, e) =>
+        {
+            using var pen = new Pen(UiTheme.BorderColor, 1);
+            e.Graphics.DrawLine(pen, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
+        };
+
+        _lblPageTitle.Font = UiTheme.PageTitleFont;
+        _lblPageTitle.ForeColor = UiTheme.TextMain;
+        _lblPageTitle.Dock = DockStyle.Left;
+        _lblPageTitle.AutoSize = true;
+        _lblPageTitle.TextAlign = ContentAlignment.MiddleLeft;
+
+        _lblStatusBadge.Font = UiTheme.SmallFont;
+        _lblStatusBadge.ForeColor = UiTheme.TextMuted;
+        _lblStatusBadge.Dock = DockStyle.Right;
+        _lblStatusBadge.AutoSize = true;
+        _lblStatusBadge.TextAlign = ContentAlignment.MiddleRight;
+        _lblStatusBadge.Text = "Ожидание подключения";
+
+        topBar.Controls.Add(_lblPageTitle);
+        topBar.Controls.Add(_lblStatusBadge);
+
+        // Page host container
+        var pageHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(18),
+            BackColor = UiTheme.PageBg
+        };
+
+        _pages.Add(BuildDataPage());
+        _pages.Add(BuildStructurePage());
+        _pages.Add(BuildPrebuiltQueriesPage());
+        _pages.Add(BuildQueryBuilderPage());
+        _pages.Add(BuildCustomSqlPage());
+        _pages.Add(BuildBackupPage());
+
+        foreach (var p in _pages)
+        {
+            p.Dock = DockStyle.Fill;
+            p.Visible = false;
+            pageHost.Controls.Add(p);
+        }
+
+        mainShell.Controls.Add(pageHost);
+        mainShell.Controls.Add(topBar);
+
+        Controls.Add(mainShell);
+        Controls.Add(sidebar);
     }
 
-    private TabPage BuildDataTab()
+    private void SelectPage(int index)
     {
-        var page = new TabPage("Данные таблиц") { BackColor = UiTheme.PageBg, Padding = new Padding(10) };
+        if (index < 0 || index >= _pages.Count)
+            return;
 
-        var topPanel = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Color.White, Padding = new Padding(10) };
+        _activePageIndex = index;
+        var titles = new[]
+        {
+            "Данные таблиц",
+            "Структура базы данных",
+            "Запросы лабораторных работ №5 и №6",
+            "Визуальный конструктор запросов",
+            "SQL-редактор и транзакции",
+            "Резервное копирование и восстановление"
+        };
+        _lblPageTitle.Text = titles[index];
 
-        var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, WrapContents = false };
-        row1.Controls.Add(new Label { Text = "Таблица:", AutoSize = true, Margin = new Padding(0, 8, 6, 0) });
+        for (int i = 0; i < _pages.Count; i++)
+        {
+            bool active = i == index;
+            _pages[i].Visible = active;
+            _navButtons[i].BackColor = active ? UiTheme.SidebarHover : UiTheme.SidebarBg;
+            _navButtons[i].ForeColor = active ? Color.White : UiTheme.SidebarText;
+            _navButtons[i].Font = new Font("Segoe UI", 10f, active ? FontStyle.Bold : FontStyle.Regular);
+            _navIndicators[i].BackColor = active ? UiTheme.AccentBlue : UiTheme.SidebarBg;
+        }
 
-        _cmbDataTable.Width = 220;
+        RefreshVisibleGridLayout();
+    }
+
+    private void RefreshVisibleGridLayout()
+    {
+        switch (_activePageIndex)
+        {
+            case 0: UiTheme.AutoFitGrid(_gridData); break;
+            case 1: UiTheme.AutoFitGrid(_gridStructCols); break;
+            case 2: UiTheme.AutoFitGrid(_gridQueryResult); break;
+            case 3: UiTheme.AutoFitGrid(_gridBuilderResult); break;
+            case 4: UiTheme.AutoFitGrid(_gridCustomResult); break;
+            case 5: UiTheme.AutoFitGrid(_gridSnapshotTables); break;
+        }
+    }
+
+    // ==================== PAGE 1: TABLE DATA ====================
+
+    private Panel BuildDataPage()
+    {
+        var page = new Panel { BackColor = UiTheme.PageBg };
+
+        // Filter card
+        var filterCard = UiTheme.CreateCard(new Padding(12, 10, 12, 10));
+        filterCard.Dock = DockStyle.Top;
+        filterCard.Height = 56;
+
+        var filterFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            Padding = new Padding(0, 1, 0, 0)
+        };
+
+        filterFlow.Controls.Add(new Label { Text = "Таблица:", AutoSize = true, Margin = new Padding(0, 7, 6, 0), Font = UiTheme.BoldFont });
+        _cmbDataTable.Width = 195;
         _cmbDataTable.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbDataTable.Margin = new Padding(0, 4, 8, 0);
+        _cmbDataTable.Margin = new Padding(0, 3, 6, 0);
         _cmbDataTable.SelectedIndexChanged += async (_, _) => await LoadSelectedTableDataAsync();
-        row1.Controls.Add(_cmbDataTable);
+        filterFlow.Controls.Add(_cmbDataTable);
 
-        var btnRefresh = UiTheme.CreateButton("Обновить", UiTheme.NeutralBtn, 105, 30);
+        var btnRefresh = UiTheme.CreateSecondaryButton("↻", 36, 30);
+        btnRefresh.Margin = new Padding(0, 2, 14, 0);
         btnRefresh.Click += async (_, _) => await LoadSelectedTableDataAsync();
-        row1.Controls.Add(btnRefresh);
+        filterFlow.Controls.Add(btnRefresh);
 
-        row1.Controls.Add(new Label { Text = "Фильтр:", AutoSize = true, Margin = new Padding(14, 8, 6, 0) });
-        _cmbFilterCol.Width = 155;
+        filterFlow.Controls.Add(new Label { Text = "Фильтр:", AutoSize = true, Margin = new Padding(0, 7, 6, 0), ForeColor = UiTheme.TextMuted });
+        _cmbFilterCol.Width = 145;
         _cmbFilterCol.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbFilterCol.Margin = new Padding(0, 4, 6, 0);
-        row1.Controls.Add(_cmbFilterCol);
+        _cmbFilterCol.Margin = new Padding(0, 3, 6, 0);
+        filterFlow.Controls.Add(_cmbFilterCol);
 
-        _cmbFilterOp.Width = 135;
+        _cmbFilterOp.Width = 128;
         _cmbFilterOp.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbFilterOp.Margin = new Padding(0, 4, 6, 0);
+        _cmbFilterOp.Margin = new Padding(0, 3, 6, 0);
         _cmbFilterOp.Items.AddRange(new object[]
         {
             "Содержит", "Равно", "Не равно", "Начинается с", "Больше (>)", "Меньше (<)", "IS NULL", "IS NOT NULL"
         });
         _cmbFilterOp.SelectedIndex = 0;
-        row1.Controls.Add(_cmbFilterOp);
+        filterFlow.Controls.Add(_cmbFilterOp);
 
-        _txtFilterVal.Width = 175;
-        _txtFilterVal.Margin = new Padding(0, 5, 6, 0);
+        _txtFilterVal.Width = 165;
+        _txtFilterVal.Margin = new Padding(0, 4, 8, 0);
         _txtFilterVal.PlaceholderText = "Значение...";
-        row1.Controls.Add(_txtFilterVal);
+        filterFlow.Controls.Add(_txtFilterVal);
 
-        var btnApplyFilter = UiTheme.CreateButton("Найти", UiTheme.PrimaryBtn, 90, 30);
-        btnApplyFilter.Click += async (_, _) => await LoadSelectedTableDataAsync();
-        row1.Controls.Add(btnApplyFilter);
+        var btnApply = UiTheme.CreateButton("Найти", UiTheme.PrimaryBtn, 82, 30);
+        btnApply.Margin = new Padding(0, 2, 6, 0);
+        btnApply.Click += async (_, _) => await LoadSelectedTableDataAsync();
+        filterFlow.Controls.Add(btnApply);
 
-        var btnClearFilter = UiTheme.CreateButton("Сброс", UiTheme.NeutralBtn, 80, 30);
-        btnClearFilter.Click += async (_, _) =>
+        var btnReset = UiTheme.CreateSecondaryButton("Сброс", 76, 30);
+        btnReset.Margin = new Padding(0, 2, 0, 0);
+        btnReset.Click += async (_, _) =>
         {
             _txtFilterVal.Clear();
             _cmbFilterOp.SelectedIndex = 0;
             await LoadSelectedTableDataAsync();
         };
-        row1.Controls.Add(btnClearFilter);
+        filterFlow.Controls.Add(btnReset);
 
-        var row2 = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, WrapContents = false };
-        var btnAddRow = UiTheme.CreateButton("+ Добавить запись", UiTheme.SuccessBtn, 165, 30);
-        var btnEditRow = UiTheme.CreateButton("Изменить запись", UiTheme.PrimaryBtn, 155, 30);
-        var btnDelRow = UiTheme.CreateButton("Удалить выбранные", UiTheme.DangerBtn, 170, 30);
-        var btnExportTable = UiTheme.CreateButton("Экспорт таблицы в Excel", UiTheme.SuccessBtn, 200, 30);
-        var btnExportAll = UiTheme.CreateButton("Экспорт всей БД в Excel", UiTheme.NeutralBtn, 200, 30);
+        filterCard.Controls.Add(filterFlow);
+
+        // Action strip
+        var actionBar = new Panel { Dock = DockStyle.Top, Height = 52, Padding = new Padding(0, 10, 0, 8) };
+        var leftActions = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 520, WrapContents = false };
+        var rightActions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 380, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+
+        var btnAddRow = UiTheme.CreateButton("+ Добавить", UiTheme.SuccessBtn, 125, 34);
+        var btnEditRow = UiTheme.CreateButton("Изменить", UiTheme.PrimaryBtn, 115, 34);
+        var btnDelRow = UiTheme.CreateButton("Удалить", UiTheme.DangerBtn, 110, 34);
+
+        var btnExportAll = UiTheme.CreateSecondaryButton("Excel: вся БД", 135, 34);
+        btnExportAll.Margin = new Padding(0);
+        var btnExportTable = UiTheme.CreateButton("Excel: таблица", UiTheme.SuccessBtn, 145, 34);
 
         btnAddRow.Click += async (_, _) => await OnAddRowAsync();
         btnEditRow.Click += async (_, _) => await OnEditRowAsync();
@@ -249,14 +454,19 @@ public sealed class MainForm : Form
         btnExportTable.Click += (_, _) => ExportCurrentTable();
         btnExportAll.Click += async (_, _) => await ExportEntireDatabaseAsync();
 
-        row2.Controls.Add(btnAddRow);
-        row2.Controls.Add(btnEditRow);
-        row2.Controls.Add(btnDelRow);
-        row2.Controls.Add(btnExportTable);
-        row2.Controls.Add(btnExportAll);
+        leftActions.Controls.Add(btnAddRow);
+        leftActions.Controls.Add(btnEditRow);
+        leftActions.Controls.Add(btnDelRow);
 
-        topPanel.Controls.Add(row2);
-        topPanel.Controls.Add(row1);
+        rightActions.Controls.Add(btnExportAll);
+        rightActions.Controls.Add(btnExportTable);
+
+        actionBar.Controls.Add(leftActions);
+        actionBar.Controls.Add(rightActions);
+
+        // Data Grid Card
+        var gridCard = UiTheme.CreateCard(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
 
         UiTheme.StyleGrid(_gridData);
         _gridData.Dock = DockStyle.Fill;
@@ -266,86 +476,115 @@ public sealed class MainForm : Form
             if (e.RowIndex >= 0)
                 await OnEditRowAsync();
         };
+        gridCard.Controls.Add(_gridData);
 
-        var gridWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 8, 0, 0) };
-        gridWrap.Controls.Add(_gridData);
-
-        page.Controls.Add(gridWrap);
-        page.Controls.Add(topPanel);
+        page.Controls.Add(gridCard);
+        page.Controls.Add(actionBar);
+        page.Controls.Add(filterCard);
         return page;
     }
 
-    private TabPage BuildStructureTab()
+    // ==================== PAGE 2: DB STRUCTURE ====================
+
+    private Panel BuildStructurePage()
     {
-        var page = new TabPage("Структура БД") { BackColor = UiTheme.PageBg, Padding = new Padding(10) };
+        var page = new Panel { BackColor = UiTheme.PageBg };
 
         var split = new SplitContainer
         {
             Dock = DockStyle.Fill,
-            SplitterDistance = 290,
-            FixedPanel = FixedPanel.Panel1
+            SplitterDistance = 285,
+            SplitterWidth = 12,
+            BackColor = UiTheme.PageBg,
+            Panel1MinSize = 230
         };
 
-        // Left: Tables list
-        var leftGroup = new GroupBox
+        // Left Card: Tables
+        var leftCard = UiTheme.CreateCard(new Padding(14));
+        leftCard.Dock = DockStyle.Fill;
+
+        var leftTitle = new Label
         {
             Text = "Таблицы схемы",
-            Dock = DockStyle.Fill,
-            Padding = new Padding(8),
-            BackColor = Color.White
+            Dock = DockStyle.Top,
+            Height = 28,
+            Font = UiTheme.SectionTitleFont,
+            ForeColor = UiTheme.TextMain
         };
 
         _lstStructTables.Dock = DockStyle.Fill;
-        _lstStructTables.BorderStyle = BorderStyle.FixedSingle;
+        _lstStructTables.BorderStyle = BorderStyle.None;
         _lstStructTables.Font = new Font("Segoe UI", 10f);
+        _lstStructTables.IntegralHeight = false;
         _lstStructTables.SelectedIndexChanged += async (_, _) => await LoadStructColumnsAsync();
 
-        var leftButtons = new Panel { Dock = DockStyle.Bottom, Height = 108, Padding = new Padding(0, 6, 0, 0) };
-        var btnCreateTable = UiTheme.CreateButton("+ Создать таблицу...", UiTheme.SuccessBtn, 250, 32);
+        var leftFooter = new Panel { Dock = DockStyle.Bottom, Height = 104, Padding = new Padding(0, 10, 0, 0) };
+        var btnCreateTable = UiTheme.CreateButton("+ Создать таблицу", UiTheme.SuccessBtn, 220, 34);
         btnCreateTable.Dock = DockStyle.Top;
         btnCreateTable.Click += async (_, _) => await OnCreateTableAsync();
 
-        _chkDropTableCascade.Text = "CASCADE при удалении таблицы";
+        _chkDropTableCascade.Text = "Каскадное удаление (CASCADE)";
+        _chkDropTableCascade.Font = UiTheme.SmallFont;
+        _chkDropTableCascade.ForeColor = UiTheme.TextMuted;
         _chkDropTableCascade.Dock = DockStyle.Bottom;
-        _chkDropTableCascade.Height = 24;
+        _chkDropTableCascade.Height = 22;
 
-        var btnDropTable = UiTheme.CreateButton("Удалить таблицу", UiTheme.DangerBtn, 250, 32);
+        var btnDropTable = UiTheme.CreateButton("Удалить таблицу", UiTheme.DangerBtn, 220, 34);
         btnDropTable.Dock = DockStyle.Bottom;
         btnDropTable.Click += async (_, _) => await OnDropTableAsync();
 
-        leftButtons.Controls.Add(btnCreateTable);
-        leftButtons.Controls.Add(btnDropTable);
-        leftButtons.Controls.Add(_chkDropTableCascade);
+        leftFooter.Controls.Add(btnCreateTable);
+        leftFooter.Controls.Add(btnDropTable);
+        leftFooter.Controls.Add(_chkDropTableCascade);
 
-        leftGroup.Controls.Add(_lstStructTables);
-        leftGroup.Controls.Add(leftButtons);
-        split.Panel1.Controls.Add(leftGroup);
+        leftCard.Controls.Add(_lstStructTables);
+        leftCard.Controls.Add(leftFooter);
+        leftCard.Controls.Add(leftTitle);
+        split.Panel1.Controls.Add(leftCard);
 
-        // Right: Columns grid + actions
-        var rightGroup = new GroupBox
+        // Right Card: Columns
+        var rightCard = UiTheme.CreateCard(new Padding(14));
+        rightCard.Dock = DockStyle.Fill;
+
+        var rightHeader = new Panel { Dock = DockStyle.Top, Height = 46 };
+        rightHeader.Controls.Add(new Label
         {
-            Text = "Поля (столбцы) выбранной таблицы",
-            Dock = DockStyle.Fill,
-            Padding = new Padding(8),
-            BackColor = Color.White
+            Text = "Столбцы выбранной таблицы",
+            Dock = DockStyle.Left,
+            Width = 240,
+            Font = UiTheme.SectionTitleFont,
+            TextAlign = ContentAlignment.MiddleLeft
+        });
+
+        var colBtns = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            Width = 490,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            Padding = new Padding(0, 4, 0, 0)
         };
 
-        var colToolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, WrapContents = false };
-        var btnAddCol = UiTheme.CreateButton("+ Добавить поле...", UiTheme.SuccessBtn, 160, 32);
-        var btnEditCol = UiTheme.CreateButton("Изменить поле...", UiTheme.PrimaryBtn, 155, 32);
-        var btnDropCol = UiTheme.CreateButton("Удалить поле", UiTheme.DangerBtn, 140, 32);
         _chkDropColCascade.Text = "CASCADE";
+        _chkDropColCascade.Font = UiTheme.SmallFont;
+        _chkDropColCascade.ForeColor = UiTheme.TextMuted;
         _chkDropColCascade.AutoSize = true;
-        _chkDropColCascade.Margin = new Padding(8, 10, 0, 0);
+        _chkDropColCascade.Margin = new Padding(4, 8, 0, 0);
+
+        var btnDropCol = UiTheme.CreateButton("Удалить поле", UiTheme.DangerBtn, 122, 32);
+        var btnEditCol = UiTheme.CreateButton("Изменить", UiTheme.PrimaryBtn, 108, 32);
+        var btnAddCol = UiTheme.CreateButton("+ Поле", UiTheme.SuccessBtn, 98, 32);
 
         btnAddCol.Click += async (_, _) => await OnAddColumnAsync();
         btnEditCol.Click += async (_, _) => await OnEditColumnAsync();
         btnDropCol.Click += async (_, _) => await OnDropColumnAsync();
 
-        colToolbar.Controls.Add(btnAddCol);
-        colToolbar.Controls.Add(btnEditCol);
-        colToolbar.Controls.Add(btnDropCol);
-        colToolbar.Controls.Add(_chkDropColCascade);
+        colBtns.Controls.Add(_chkDropColCascade);
+        colBtns.Controls.Add(btnDropCol);
+        colBtns.Controls.Add(btnEditCol);
+        colBtns.Controls.Add(btnAddCol);
+
+        rightHeader.Controls.Add(colBtns);
 
         UiTheme.StyleGrid(_gridStructCols);
         _gridStructCols.Dock = DockStyle.Fill;
@@ -357,32 +596,36 @@ public sealed class MainForm : Form
         _gridStructCols.Columns.Add("FK", "Внешний ключ");
         _gridStructCols.Columns.Add("Auto", "Авто");
 
-        rightGroup.Controls.Add(_gridStructCols);
-        rightGroup.Controls.Add(colToolbar);
-        split.Panel2.Controls.Add(rightGroup);
+        rightCard.Controls.Add(_gridStructCols);
+        rightCard.Controls.Add(rightHeader);
+        split.Panel2.Controls.Add(rightCard);
 
         page.Controls.Add(split);
         return page;
     }
 
-    private TabPage BuildPrebuiltQueriesTab()
+    // ==================== PAGE 3: PREBUILT LAB 5 & LAB 6 QUERIES ====================
+
+    private Panel BuildPrebuiltQueriesPage()
     {
-        var page = new TabPage("Запросы ЛР №5 и №6") { BackColor = UiTheme.PageBg, Padding = new Padding(10) };
+        var page = new Panel { BackColor = UiTheme.PageBg };
 
         var split = new SplitContainer
         {
             Dock = DockStyle.Fill,
-            SplitterDistance = 390
+            SplitterDistance = 365,
+            SplitterWidth = 12,
+            BackColor = UiTheme.PageBg,
+            Panel1MinSize = 290
         };
 
-        // Left: query selection
-        var leftPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10) };
+        // Left Card: Category + Query list
+        var leftCard = UiTheme.CreateCard(new Padding(14));
+        leftCard.Dock = DockStyle.Fill;
 
-        var catRow = new Panel { Dock = DockStyle.Top, Height = 36 };
-        catRow.Controls.Add(new Label { Text = "Раздел:", Left = 0, Top = 7, AutoSize = true });
-        _cmbQueryCategory.SetBounds(68, 3, 290, 26);
+        var catWrap = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(0, 0, 0, 8) };
+        _cmbQueryCategory.Dock = DockStyle.Fill;
         _cmbQueryCategory.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbQueryCategory.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         _cmbQueryCategory.Items.AddRange(new object[]
         {
             "Все запросы",
@@ -392,116 +635,144 @@ public sealed class MainForm : Form
         });
         _cmbQueryCategory.SelectedIndex = 0;
         _cmbQueryCategory.SelectedIndexChanged += (_, _) => FilterPrebuiltQueries();
-        catRow.Controls.Add(_cmbQueryCategory);
+        catWrap.Controls.Add(_cmbQueryCategory);
 
         _lstQueries.Dock = DockStyle.Fill;
-        _lstQueries.BorderStyle = BorderStyle.FixedSingle;
+        _lstQueries.BorderStyle = BorderStyle.None;
+        _lstQueries.IntegralHeight = false;
+        _lstQueries.Font = new Font("Segoe UI", 9.5f);
         _lstQueries.SelectedIndexChanged += (_, _) => ShowSelectedPrebuiltQueryDetails();
 
-        var detailsBox = new Panel { Dock = DockStyle.Bottom, Height = 235, Padding = new Padding(0, 8, 0, 0) };
-        var lblDesc = new Label { Text = "Формулировка задания:", Dock = DockStyle.Top, Height = 20, Font = UiTheme.BoldFont };
+        leftCard.Controls.Add(_lstQueries);
+        leftCard.Controls.Add(catWrap);
+        split.Panel1.Controls.Add(leftCard);
+
+        // Right side: Top SQL/Description card + Bottom Grid card
+        var rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.PageBg };
+
+        var topCard = UiTheme.CreateCard(new Padding(14));
+        topCard.Dock = DockStyle.Top;
+        topCard.Height = 236;
+
         _txtQueryDesc.Dock = DockStyle.Top;
-        _txtQueryDesc.Height = 62;
+        _txtQueryDesc.Height = 46;
         _txtQueryDesc.Multiline = true;
         _txtQueryDesc.ReadOnly = true;
-        _txtQueryDesc.ScrollBars = ScrollBars.Vertical;
-        _txtQueryDesc.BackColor = Color.FromArgb(248, 250, 252);
+        _txtQueryDesc.BorderStyle = BorderStyle.None;
+        _txtQueryDesc.BackColor = Color.White;
+        _txtQueryDesc.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        _txtQueryDesc.ForeColor = UiTheme.TextMain;
 
-        var lblSql = new Label { Text = "Готовый SQL-код (только просмотр для ЛР 5–6):", Dock = DockStyle.Top, Height = 22, Font = UiTheme.BoldFont };
+        var sqlWrap = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.FromArgb(248, 250, 252),
+            Padding = new Padding(10, 8, 10, 8)
+        };
         _txtQuerySqlReadOnly.Dock = DockStyle.Fill;
         _txtQuerySqlReadOnly.Multiline = true;
         _txtQuerySqlReadOnly.ReadOnly = true;
-        _txtQuerySqlReadOnly.ScrollBars = ScrollBars.Both;
+        _txtQuerySqlReadOnly.BorderStyle = BorderStyle.None;
+        _txtQuerySqlReadOnly.ScrollBars = ScrollBars.Vertical;
         _txtQuerySqlReadOnly.Font = UiTheme.MonoFont;
         _txtQuerySqlReadOnly.BackColor = Color.FromArgb(248, 250, 252);
+        _txtQuerySqlReadOnly.ForeColor = Color.FromArgb(51, 65, 85);
+        sqlWrap.Controls.Add(_txtQuerySqlReadOnly);
 
-        detailsBox.Controls.Add(_txtQuerySqlReadOnly);
-        detailsBox.Controls.Add(lblSql);
-        detailsBox.Controls.Add(_txtQueryDesc);
-        detailsBox.Controls.Add(lblDesc);
+        var btnBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 44,
+            Padding = new Padding(0, 10, 0, 0),
+            WrapContents = false
+        };
 
-        leftPanel.Controls.Add(_lstQueries);
-        leftPanel.Controls.Add(detailsBox);
-        leftPanel.Controls.Add(catRow);
-        split.Panel1.Controls.Add(leftPanel);
-
-        // Right: actions + result grid
-        var rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10) };
-
-        var btnBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 82 };
-        var btnRun = UiTheme.CreateButton("▶ Выполнить запрос", UiTheme.SuccessBtn, 175, 34);
-        var btnSaveSql = UiTheme.CreateButton("Сохранить в .sql", UiTheme.PrimaryBtn, 150, 34);
-        var btnSaveJson = UiTheme.CreateButton("Сохранить в .json", UiTheme.NeutralBtn, 155, 34);
-        var btnExportXlsx = UiTheme.CreateButton("Экспорт в Excel (.xlsx)", UiTheme.SuccessBtn, 190, 34);
+        var btnRun = UiTheme.CreateButton("▶ Выполнить", UiTheme.SuccessBtn, 130, 32);
+        var btnSaveSql = UiTheme.CreateSecondaryButton("Экспорт .sql", 115, 32);
+        var btnSaveJson = UiTheme.CreateSecondaryButton("Экспорт .json", 120, 32);
+        var btnExportXlsx = UiTheme.CreateButton("Excel (.xlsx)", UiTheme.PrimaryBtn, 125, 32);
 
         btnRun.Click += async (_, _) => await RunSelectedPrebuiltQueryAsync();
         btnSaveSql.Click += (_, _) => SaveSelectedQueryToFile(asJson: false);
         btnSaveJson.Click += (_, _) => SaveSelectedQueryToFile(asJson: true);
         btnExportXlsx.Click += (_, _) => ExportDataTableDialog(_lastQueryResult, "query_result.xlsx");
         _btnDeleteUserQuery.Click += (_, _) => DeleteSelectedUserQuery();
-        _btnDeleteUserQuery.Enabled = false;
+        _btnDeleteUserQuery.Visible = false;
 
         btnBar.Controls.Add(btnRun);
+        btnBar.Controls.Add(btnExportXlsx);
         btnBar.Controls.Add(btnSaveSql);
         btnBar.Controls.Add(btnSaveJson);
-        btnBar.Controls.Add(btnExportXlsx);
         btnBar.Controls.Add(_btnDeleteUserQuery);
 
+        topCard.Controls.Add(sqlWrap);
+        topCard.Controls.Add(btnBar);
+        topCard.Controls.Add(_txtQueryDesc);
+
+        var gridSpacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = UiTheme.PageBg };
+
+        var gridCard = UiTheme.CreateCard(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
         UiTheme.StyleGrid(_gridQueryResult);
         _gridQueryResult.Dock = DockStyle.Fill;
+        gridCard.Controls.Add(_gridQueryResult);
 
-        rightPanel.Controls.Add(_gridQueryResult);
-        rightPanel.Controls.Add(btnBar);
+        rightPanel.Controls.Add(gridCard);
+        rightPanel.Controls.Add(gridSpacer);
+        rightPanel.Controls.Add(topCard);
         split.Panel2.Controls.Add(rightPanel);
 
         page.Controls.Add(split);
         return page;
     }
 
-    private TabPage BuildQueryBuilderTab()
+    // ==================== PAGE 4: VISUAL QUERY BUILDER ====================
+
+    private Panel BuildQueryBuilderPage()
     {
-        var page = new TabPage("Конструктор запросов") { BackColor = UiTheme.PageBg, Padding = new Padding(10) };
+        var page = new Panel { BackColor = UiTheme.PageBg };
 
-        var topConfig = new Panel { Dock = DockStyle.Top, Height = 225, BackColor = Color.White, Padding = new Padding(10) };
+        var topCard = UiTheme.CreateCard(new Padding(14));
+        topCard.Dock = DockStyle.Top;
+        topCard.Height = 278;
 
-        var leftColBox = new Panel { Dock = DockStyle.Left, Width = 290, Padding = new Padding(0, 0, 10, 0) };
-        var tblRow = new Panel { Dock = DockStyle.Top, Height = 32 };
-        tblRow.Controls.Add(new Label { Text = "Таблица:", Left = 0, Top = 6, AutoSize = true });
-        _cmbBuilderTable.SetBounds(72, 2, 200, 26);
+        var leftColBox = new Panel { Dock = DockStyle.Left, Width = 250, Padding = new Padding(0, 0, 14, 0) };
+        var tblLabel = new Label { Text = "Таблица", Dock = DockStyle.Top, Height = 20, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted };
+        _cmbBuilderTable.Dock = DockStyle.Top;
         _cmbBuilderTable.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbBuilderTable.SelectedIndexChanged += async (_, _) => await OnBuilderTableChangedAsync();
-        tblRow.Controls.Add(_cmbBuilderTable);
 
-        var lblCols = new Label { Text = "Выберите столбцы (пусто = все):", Dock = DockStyle.Top, Height = 20 };
+        var lblCols = new Label { Text = "Столбцы (пусто = все)", Dock = DockStyle.Top, Height = 26, Padding = new Padding(0, 8, 0, 0), Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted };
         _chkBuilderCols.Dock = DockStyle.Fill;
+        _chkBuilderCols.BorderStyle = BorderStyle.FixedSingle;
         _chkBuilderCols.CheckOnClick = true;
         _chkBuilderCols.ItemCheck += (_, _) => BeginInvoke(UpdateBuilderPreview);
 
         leftColBox.Controls.Add(_chkBuilderCols);
         leftColBox.Controls.Add(lblCols);
-        leftColBox.Controls.Add(tblRow);
+        leftColBox.Controls.Add(_cmbBuilderTable);
+        leftColBox.Controls.Add(tblLabel);
 
-        var rightParams = new TableLayoutPanel
+        var rightLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
-            RowCount = 4,
-            Padding = new Padding(6)
+            RowCount = 4
         };
-        rightParams.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-        rightParams.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
-        rightParams.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
-        rightParams.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
-        rightParams.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        rightParams.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        rightParams.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        rightParams.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
+        rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
+        rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+        rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _cmbBuilderWhereCol.Dock = DockStyle.Fill;
+        _cmbBuilderWhereCol.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _cmbBuilderWhereCol.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbBuilderWhereCol.SelectedIndexChanged += (_, _) => UpdateBuilderPreview();
 
-        _cmbBuilderWhereOp.Dock = DockStyle.Fill;
+        _cmbBuilderWhereOp.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _cmbBuilderWhereOp.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbBuilderWhereOp.Items.AddRange(new object[]
         {
@@ -510,15 +781,15 @@ public sealed class MainForm : Form
         _cmbBuilderWhereOp.SelectedIndex = 0;
         _cmbBuilderWhereOp.SelectedIndexChanged += (_, _) => UpdateBuilderPreview();
 
-        _txtBuilderWhereVal.Dock = DockStyle.Fill;
-        _txtBuilderWhereVal.PlaceholderText = "Значение фильтра...";
+        _txtBuilderWhereVal.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        _txtBuilderWhereVal.PlaceholderText = "Значение...";
         _txtBuilderWhereVal.TextChanged += (_, _) => UpdateBuilderPreview();
 
-        _cmbBuilderOrderCol.Dock = DockStyle.Fill;
+        _cmbBuilderOrderCol.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _cmbBuilderOrderCol.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbBuilderOrderCol.SelectedIndexChanged += (_, _) => UpdateBuilderPreview();
 
-        _cmbBuilderOrderDir.Dock = DockStyle.Fill;
+        _cmbBuilderOrderDir.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _cmbBuilderOrderDir.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbBuilderOrderDir.Items.AddRange(new object[] { "ASC", "DESC" });
         _cmbBuilderOrderDir.SelectedIndex = 0;
@@ -527,37 +798,45 @@ public sealed class MainForm : Form
         _numBuilderLimit.Minimum = 1;
         _numBuilderLimit.Maximum = 100000;
         _numBuilderLimit.Value = 200;
-        _numBuilderLimit.Width = 100;
+        _numBuilderLimit.Width = 105;
         _numBuilderLimit.ValueChanged += (_, _) => UpdateBuilderPreview();
 
-        rightParams.Controls.Add(new Label { Text = "Условие WHERE:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
-        rightParams.Controls.Add(_cmbBuilderWhereCol, 1, 0);
-        rightParams.Controls.Add(_cmbBuilderWhereOp, 2, 0);
-        rightParams.Controls.Add(_txtBuilderWhereVal, 3, 0);
+        rightLayout.Controls.Add(new Label { Text = "Условие:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
+        rightLayout.Controls.Add(_cmbBuilderWhereCol, 1, 0);
+        rightLayout.Controls.Add(_cmbBuilderWhereOp, 2, 0);
+        rightLayout.Controls.Add(_txtBuilderWhereVal, 3, 0);
 
-        rightParams.Controls.Add(new Label { Text = "Сортировка:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
-        rightParams.Controls.Add(_cmbBuilderOrderCol, 1, 1);
-        rightParams.Controls.Add(_cmbBuilderOrderDir, 2, 1);
+        rightLayout.Controls.Add(new Label { Text = "Сортировка:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
+        rightLayout.Controls.Add(_cmbBuilderOrderCol, 1, 1);
+        rightLayout.Controls.Add(_cmbBuilderOrderDir, 2, 1);
 
-        rightParams.Controls.Add(new Label { Text = "Лимит строк:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
-        rightParams.Controls.Add(_numBuilderLimit, 1, 2);
+        rightLayout.Controls.Add(new Label { Text = "Лимит строк:", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
+        rightLayout.Controls.Add(_numBuilderLimit, 1, 2);
 
+        var previewWrap = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.FromArgb(248, 250, 252),
+            Padding = new Padding(10, 8, 10, 8)
+        };
         _txtBuilderSqlPreview.Dock = DockStyle.Fill;
         _txtBuilderSqlPreview.Multiline = true;
         _txtBuilderSqlPreview.ReadOnly = true;
+        _txtBuilderSqlPreview.BorderStyle = BorderStyle.None;
         _txtBuilderSqlPreview.Font = UiTheme.MonoFont;
         _txtBuilderSqlPreview.ScrollBars = ScrollBars.Vertical;
         _txtBuilderSqlPreview.BackColor = Color.FromArgb(248, 250, 252);
-        rightParams.Controls.Add(_txtBuilderSqlPreview, 0, 3);
-        rightParams.SetColumnSpan(_txtBuilderSqlPreview, 4);
+        previewWrap.Controls.Add(_txtBuilderSqlPreview);
+        rightLayout.Controls.Add(previewWrap, 0, 3);
+        rightLayout.SetColumnSpan(previewWrap, 4);
 
-        topConfig.Controls.Add(rightParams);
-        topConfig.Controls.Add(leftColBox);
+        topCard.Controls.Add(rightLayout);
+        topCard.Controls.Add(leftColBox);
 
-        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(0, 4, 0, 0) };
-        var btnRunBuilder = UiTheme.CreateButton("▶ Выполнить запрос", UiTheme.SuccessBtn, 175, 34);
-        var btnSaveBuilder = UiTheme.CreateButton("Сохранить в запросы", UiTheme.PrimaryBtn, 185, 34);
-        var btnExportBuilder = UiTheme.CreateButton("Экспорт в Excel (.xlsx)", UiTheme.SuccessBtn, 190, 34);
+        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 50, Padding = new Padding(0, 10, 0, 6), WrapContents = false };
+        var btnRunBuilder = UiTheme.CreateButton("▶ Выполнить", UiTheme.SuccessBtn, 135, 34);
+        var btnSaveBuilder = UiTheme.CreateButton("Сохранить в запросы", UiTheme.PrimaryBtn, 170, 34);
+        var btnExportBuilder = UiTheme.CreateSecondaryButton("Excel (.xlsx)", 125, 34);
 
         btnRunBuilder.Click += async (_, _) => await RunBuilderQueryAsync();
         btnSaveBuilder.Click += (_, _) => SaveCustomOrBuilderQuery(_txtBuilderSqlPreview.Text, "Запрос из конструктора");
@@ -567,49 +846,65 @@ public sealed class MainForm : Form
         actionBar.Controls.Add(btnSaveBuilder);
         actionBar.Controls.Add(btnExportBuilder);
 
+        var gridCard = UiTheme.CreateCard(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
         UiTheme.StyleGrid(_gridBuilderResult);
         _gridBuilderResult.Dock = DockStyle.Fill;
+        gridCard.Controls.Add(_gridBuilderResult);
 
-        page.Controls.Add(_gridBuilderResult);
+        page.Controls.Add(gridCard);
         page.Controls.Add(actionBar);
-        page.Controls.Add(topConfig);
+        page.Controls.Add(topCard);
         return page;
     }
 
-    private TabPage BuildCustomSqlTab()
+    // ==================== PAGE 5: CUSTOM SQL / TRANSACTIONS ====================
+
+    private Panel BuildCustomSqlPage()
     {
-        var page = new TabPage("Новый SQL-запрос / Транзакции") { BackColor = UiTheme.PageBg, Padding = new Padding(10) };
+        var page = new Panel { BackColor = UiTheme.PageBg };
 
-        var infoLbl = new Label
+        var editorCard = UiTheme.CreateCard(new Padding(14));
+        editorCard.Dock = DockStyle.Top;
+        editorCard.Height = 230;
+
+        var editorWrap = new Panel
         {
-            Text = "Вкладка предназначена для создания новых пользовательских SQL-запросов и транзакций (запросы ЛР №5 и №6 доступны без ввода кода на вкладке «Запросы ЛР №5 и №6»).",
-            Dock = DockStyle.Top,
-            Height = 28,
-            ForeColor = UiTheme.TextMuted
+            Dock = DockStyle.Fill,
+            BackColor = Color.FromArgb(248, 250, 252),
+            Padding = new Padding(10, 8, 10, 8)
         };
-
-        var editorPanel = new Panel { Dock = DockStyle.Top, Height = 190, BackColor = Color.White, Padding = new Padding(8) };
         _txtCustomSql.Dock = DockStyle.Fill;
         _txtCustomSql.Multiline = true;
+        _txtCustomSql.BorderStyle = BorderStyle.None;
+        _txtCustomSql.BackColor = Color.FromArgb(248, 250, 252);
         _txtCustomSql.Font = UiTheme.MonoFont;
         _txtCustomSql.ScrollBars = ScrollBars.Both;
         _txtCustomSql.AcceptsTab = true;
-        _txtCustomSql.Text = "-- Введите новый SQL-запрос или транзакцию\nSELECT * FROM dormitory.students LIMIT 20;";
-        editorPanel.Controls.Add(_txtCustomSql);
+        _txtCustomSql.Text = "SELECT * FROM dormitory.students LIMIT 20;";
+        editorWrap.Controls.Add(_txtCustomSql);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(0, 4, 0, 0) };
-        var btnExec = UiTheme.CreateButton("▶ Выполнить SQL", UiTheme.SuccessBtn, 155, 34);
-        var btnSaveToRepo = UiTheme.CreateButton("Сохранить в приложение", UiTheme.PrimaryBtn, 195, 34);
-        var btnSaveSqlFile = UiTheme.CreateButton("Сохранить в .sql", UiTheme.NeutralBtn, 145, 34);
-        var btnExportCustom = UiTheme.CreateButton("Экспорт в Excel (.xlsx)", UiTheme.SuccessBtn, 190, 34);
+        var bar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 44,
+            Padding = new Padding(0, 10, 0, 0),
+            WrapContents = false
+        };
+        var btnExec = UiTheme.CreateButton("▶ Выполнить SQL", UiTheme.SuccessBtn, 145, 32);
+        var btnSaveToRepo = UiTheme.CreateButton("Сохранить в запросы", UiTheme.PrimaryBtn, 168, 32);
+        var btnSaveSqlFile = UiTheme.CreateSecondaryButton("Экспорт .sql", 115, 32);
+        var btnExportCustom = UiTheme.CreateSecondaryButton("Excel (.xlsx)", 120, 32);
 
-        _chkCustomUseTx.Text = "Выполнить в транзакции (автооткат при ошибке)";
+        _chkCustomUseTx.Text = "В явной транзакции (ROLLBACK при ошибке)";
         _chkCustomUseTx.Checked = true;
         _chkCustomUseTx.AutoSize = true;
-        _chkCustomUseTx.Margin = new Padding(10, 10, 0, 0);
+        _chkCustomUseTx.Font = UiTheme.SmallFont;
+        _chkCustomUseTx.ForeColor = UiTheme.TextMuted;
+        _chkCustomUseTx.Margin = new Padding(8, 8, 0, 0);
 
         btnExec.Click += async (_, _) => await RunCustomSqlAsync();
-        btnSaveToRepo.Click += (_, _) => SaveCustomOrBuilderQuery(_txtCustomSql.Text, "Пользовательский SQL-запрос");
+        btnSaveToRepo.Click += (_, _) => SaveCustomOrBuilderQuery(_txtCustomSql.Text, "Пользовательский SQL");
         btnSaveSqlFile.Click += (_, _) => SaveTextToSqlFile(_txtCustomSql.Text);
         btnExportCustom.Click += (_, _) => ExportDataTableDialog(_lastCustomResult, "custom_query_result.xlsx");
 
@@ -619,31 +914,28 @@ public sealed class MainForm : Form
         bar.Controls.Add(btnExportCustom);
         bar.Controls.Add(_chkCustomUseTx);
 
-        _lblCustomMeta.Dock = DockStyle.Top;
-        _lblCustomMeta.Height = 24;
-        _lblCustomMeta.ForeColor = UiTheme.TextMain;
+        editorCard.Controls.Add(editorWrap);
+        editorCard.Controls.Add(bar);
 
+        var spacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = UiTheme.PageBg };
+
+        var gridCard = UiTheme.CreateCard(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
         UiTheme.StyleGrid(_gridCustomResult);
         _gridCustomResult.Dock = DockStyle.Fill;
+        gridCard.Controls.Add(_gridCustomResult);
 
-        page.Controls.Add(_gridCustomResult);
-        page.Controls.Add(_lblCustomMeta);
-        page.Controls.Add(bar);
-        page.Controls.Add(editorPanel);
-        page.Controls.Add(infoLbl);
+        page.Controls.Add(gridCard);
+        page.Controls.Add(spacer);
+        page.Controls.Add(editorCard);
         return page;
     }
 
-    private TabPage BuildBackupTab()
-    {
-        var page = new TabPage("Резервное копирование и восстановление") { BackColor = UiTheme.PageBg, Padding = new Padding(10) };
+    // ==================== PAGE 6: BACKUP & RESTORE ====================
 
-        var split = new SplitContainer
-        {
-            Dock = DockStyle.Fill,
-            Orientation = Orientation.Horizontal,
-            SplitterDistance = 370
-        };
+    private Panel BuildBackupPage()
+    {
+        var page = new Panel { BackColor = UiTheme.PageBg };
 
         var topCols = new TableLayoutPanel
         {
@@ -654,35 +946,55 @@ public sealed class MainForm : Form
         topCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         topCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
-        // Left: pg_dump / pg_restore
-        var pgGroup = new GroupBox
-        {
-            Text = "PostgreSQL pg_dump / pg_restore (.backup / .sql)",
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Padding = new Padding(10)
-        };
+        // Left Card: pg_dump / pg_restore
+        var pgWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 12) };
+        var pgCard = UiTheme.CreateCard(new Padding(16));
+        pgCard.Dock = DockStyle.Fill;
 
-        var pgStack = new FlowLayoutPanel
+        var pgLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            AutoScroll = true
+            ColumnCount = 1,
+            RowCount = 6
         };
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var pgBtnCreateRow = new FlowLayoutPanel { Width = 540, Height = 42 };
-        var btnPgBackup = UiTheme.CreateButton("Создать .backup (pg_dump)", UiTheme.SuccessBtn, 225, 34);
-        var btnPgSqlBackup = UiTheme.CreateButton("Создать .sql дамп", UiTheme.PrimaryBtn, 175, 34);
+        pgLayout.Controls.Add(new Label
+        {
+            Text = "PostgreSQL pg_dump / pg_restore",
+            Dock = DockStyle.Fill,
+            Font = UiTheme.SectionTitleFont
+        }, 0, 0);
+
+        var pgCreateRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(0, 4, 0, 0) };
+        var btnPgBackup = UiTheme.CreateButton("Создать .backup", UiTheme.SuccessBtn, 165, 34);
+        var btnPgSqlBackup = UiTheme.CreateSecondaryButton("Создать .sql дамп", 160, 34);
         btnPgBackup.Click += async (_, _) => await CreatePgDumpAsync(plainSql: false);
         btnPgSqlBackup.Click += async (_, _) => await CreatePgDumpAsync(plainSql: true);
-        pgBtnCreateRow.Controls.Add(btnPgBackup);
-        pgBtnCreateRow.Controls.Add(btnPgSqlBackup);
+        pgCreateRow.Controls.Add(btnPgBackup);
+        pgCreateRow.Controls.Add(btnPgSqlBackup);
+        pgLayout.Controls.Add(pgCreateRow, 0, 1);
 
-        var pgFileRow = new Panel { Width = 540, Height = 36 };
-        _txtPgBackupPath.SetBounds(0, 4, 420, 26);
-        _txtPgBackupPath.PlaceholderText = "Выберите файл .backup или .sql для восстановления...";
-        var btnPickPg = new Button { Text = "Выбрать...", Left = 428, Top = 3, Width = 100, Height = 28 };
+        pgLayout.Controls.Add(new Label
+        {
+            Text = "Файл копии (.backup / .sql) для восстановления:",
+            Dock = DockStyle.Fill,
+            Font = UiTheme.SmallFont,
+            ForeColor = UiTheme.TextMuted,
+            TextAlign = ContentAlignment.BottomLeft
+        }, 0, 2);
+
+        var pgFileRow = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 4, 0, 0) };
+        _txtPgBackupPath.Dock = DockStyle.Fill;
+        _txtPgBackupPath.PlaceholderText = "Выберите файл резервной копии...";
+        var btnPickPg = UiTheme.CreateSecondaryButton("Обзор...", 88, 28);
+        btnPickPg.Dock = DockStyle.Right;
+        btnPickPg.Margin = new Padding(6, 0, 0, 0);
         btnPickPg.Click += (_, _) =>
         {
             using var ofd = new OpenFileDialog
@@ -694,63 +1006,74 @@ public sealed class MainForm : Form
         };
         pgFileRow.Controls.Add(_txtPgBackupPath);
         pgFileRow.Controls.Add(btnPickPg);
+        pgLayout.Controls.Add(pgFileRow, 0, 3);
 
-        var pgTableRow = new Panel { Width = 540, Height = 36 };
-        pgTableRow.Controls.Add(new Label { Text = "Таблица (или введите имя удалённой):", Left = 0, Top = 8, AutoSize = true });
-        _cmbPgRestoreTable.SetBounds(260, 4, 268, 26);
+        var pgTableRow = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
+        pgTableRow.Controls.Add(new Label
+        {
+            Text = "Таблица (можно ввести имя удалённой):",
+            Dock = DockStyle.Left,
+            Width = 250,
+            TextAlign = ContentAlignment.MiddleLeft
+        });
+        _cmbPgRestoreTable.Dock = DockStyle.Fill;
         _cmbPgRestoreTable.DropDownStyle = ComboBoxStyle.DropDown;
         pgTableRow.Controls.Add(_cmbPgRestoreTable);
+        pgTableRow.Controls.SetChildIndex(_cmbPgRestoreTable, 0);
+        pgLayout.Controls.Add(pgTableRow, 0, 4);
 
-        var pgRestoreRow = new FlowLayoutPanel { Width = 540, Height = 84 };
-        var btnRestoreFullPg = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 195, 34);
-        var btnRestoreTablePg = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 195, 34);
-        var btnRestoreRowsPg = UiTheme.CreateButton("Восстановить строки (-a)", UiTheme.NeutralBtn, 200, 34);
+        var pgRestoreRow = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(0, 10, 0, 0) };
+        var btnRestoreFullPg = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 175, 34);
+        var btnRestoreTablePg = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 175, 34);
+        var btnRestoreRowsPg = UiTheme.CreateSecondaryButton("Только строки (-a)", 155, 34);
         btnRestoreFullPg.Click += async (_, _) => await RestorePgFullAsync();
         btnRestoreTablePg.Click += async (_, _) => await RestorePgTableAsync(dataOnly: false);
         btnRestoreRowsPg.Click += async (_, _) => await RestorePgTableAsync(dataOnly: true);
         pgRestoreRow.Controls.Add(btnRestoreFullPg);
         pgRestoreRow.Controls.Add(btnRestoreTablePg);
         pgRestoreRow.Controls.Add(btnRestoreRowsPg);
+        pgLayout.Controls.Add(pgRestoreRow, 0, 5);
 
-        pgStack.Controls.Add(pgBtnCreateRow);
-        pgStack.Controls.Add(pgFileRow);
-        pgStack.Controls.Add(pgTableRow);
-        pgStack.Controls.Add(pgRestoreRow);
-        pgGroup.Controls.Add(pgStack);
+        pgCard.Controls.Add(pgLayout);
+        pgWrap.Controls.Add(pgCard);
 
-        // Right: Built-in JSON Snapshot Backup
-        var snapGroup = new GroupBox
+        // Right Card: Built-in JSON Snapshot
+        var snapWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 12) };
+        var snapCard = UiTheme.CreateCard(new Padding(16));
+        snapCard.Dock = DockStyle.Fill;
+
+        var snapHeader = new Label
         {
-            Text = "Встроенный снимок БД (.json) — восстановление таблиц, строк и всей БД",
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Padding = new Padding(10)
+            Text = "Встроенный снимок БД (.json)",
+            Dock = DockStyle.Top,
+            Height = 28,
+            Font = UiTheme.SectionTitleFont
         };
 
-        var snapTop = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 76 };
-        var btnSnapCreate = UiTheme.CreateButton("Создать снимок (.json)", UiTheme.SuccessBtn, 190, 32);
-        var btnSnapLoad = UiTheme.CreateButton("Открыть снимок...", UiTheme.PrimaryBtn, 165, 32);
-        _txtSnapshotPath.Width = 530;
-        _txtSnapshotPath.ReadOnly = true;
-        _txtSnapshotPath.PlaceholderText = "Файл снимка не выбран";
-
+        var snapTop = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, WrapContents = false, Padding = new Padding(0, 4, 0, 0) };
+        var btnSnapCreate = UiTheme.CreateButton("Создать снимок", UiTheme.SuccessBtn, 145, 34);
+        var btnSnapLoad = UiTheme.CreateSecondaryButton("Открыть снимок...", 150, 34);
         btnSnapCreate.Click += async (_, _) => await CreateJsonSnapshotAsync();
         btnSnapLoad.Click += (_, _) => LoadJsonSnapshot();
-
         snapTop.Controls.Add(btnSnapCreate);
         snapTop.Controls.Add(btnSnapLoad);
-        snapTop.Controls.Add(_txtSnapshotPath);
+
+        var snapPathWrap = new Panel { Dock = DockStyle.Top, Height = 32, Padding = new Padding(0, 2, 0, 6) };
+        _txtSnapshotPath.Dock = DockStyle.Fill;
+        _txtSnapshotPath.ReadOnly = true;
+        _txtSnapshotPath.PlaceholderText = "Файл снимка не выбран";
+        snapPathWrap.Controls.Add(_txtSnapshotPath);
 
         UiTheme.StyleGrid(_gridSnapshotTables);
         _gridSnapshotTables.Dock = DockStyle.Fill;
-        _gridSnapshotTables.Columns.Add("Table", "Таблица в снимке");
-        _gridSnapshotTables.Columns.Add("Cols", "Столбцов");
+        _gridSnapshotTables.Columns.Add("Table", "Таблица");
+        _gridSnapshotTables.Columns.Add("Cols", "Полей");
         _gridSnapshotTables.Columns.Add("Rows", "Строк");
 
-        var snapActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 82 };
-        var btnSnapRestoreTable = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 185, 32);
-        var btnSnapRestoreRows = UiTheme.CreateButton("Восстановить строки...", UiTheme.SuccessBtn, 185, 32);
-        var btnSnapRestoreAll = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 180, 32);
+        var snapActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(0, 10, 0, 0), WrapContents = false };
+        var btnSnapRestoreTable = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 165, 34);
+        var btnSnapRestoreRows = UiTheme.CreateButton("Выбрать строки...", UiTheme.SuccessBtn, 150, 34);
+        var btnSnapRestoreAll = UiTheme.CreateButton("Всю БД", UiTheme.DangerBtn, 95, 34);
 
         btnSnapRestoreTable.Click += async (_, _) => await RestoreSnapshotTableAsync();
         btnSnapRestoreRows.Click += async (_, _) => await RestoreSnapshotRowsAsync();
@@ -760,33 +1083,52 @@ public sealed class MainForm : Form
         snapActions.Controls.Add(btnSnapRestoreRows);
         snapActions.Controls.Add(btnSnapRestoreAll);
 
-        snapGroup.Controls.Add(_gridSnapshotTables);
-        snapGroup.Controls.Add(snapActions);
-        snapGroup.Controls.Add(snapTop);
+        snapCard.Controls.Add(_gridSnapshotTables);
+        snapCard.Controls.Add(snapActions);
+        snapCard.Controls.Add(snapPathWrap);
+        snapCard.Controls.Add(snapTop);
+        snapCard.Controls.Add(snapHeader);
+        snapWrap.Controls.Add(snapCard);
 
-        topCols.Controls.Add(pgGroup, 0, 0);
-        topCols.Controls.Add(snapGroup, 1, 0);
-        split.Panel1.Controls.Add(topCols);
+        topCols.Controls.Add(pgWrap, 0, 0);
+        topCols.Controls.Add(snapWrap, 1, 0);
 
-        // Bottom: Log box
-        var logGroup = new GroupBox
+        // Compact Log Card at bottom
+        var logCard = UiTheme.CreateCard(new Padding(14, 10, 14, 10));
+        logCard.Dock = DockStyle.Bottom;
+        logCard.Height = 148;
+
+        var logHeader = new Panel { Dock = DockStyle.Top, Height = 26 };
+        logHeader.Controls.Add(new Label
         {
-            Text = "Журнал операций резервного копирования и восстановления",
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Padding = new Padding(8)
-        };
+            Text = "Журнал операций",
+            Dock = DockStyle.Left,
+            Width = 200,
+            Font = UiTheme.BoldFont
+        });
+        var btnClearLog = UiTheme.CreateSecondaryButton("Очистить", 88, 24);
+        btnClearLog.Dock = DockStyle.Right;
+        btnClearLog.Margin = new Padding(0);
+        btnClearLog.Click += (_, _) => _txtBackupLog.Clear();
+        logHeader.Controls.Add(btnClearLog);
+
         _txtBackupLog.Dock = DockStyle.Fill;
         _txtBackupLog.Multiline = true;
         _txtBackupLog.ReadOnly = true;
+        _txtBackupLog.BorderStyle = BorderStyle.None;
+        _txtBackupLog.BackColor = Color.FromArgb(248, 250, 252);
         _txtBackupLog.Font = UiTheme.MonoFont;
         _txtBackupLog.ScrollBars = ScrollBars.Vertical;
-        logGroup.Controls.Add(_txtBackupLog);
-        split.Panel2.Controls.Add(logGroup);
 
-        page.Controls.Add(split);
+        logCard.Controls.Add(_txtBackupLog);
+        logCard.Controls.Add(logHeader);
+
+        page.Controls.Add(topCols);
+        page.Controls.Add(logCard);
         return page;
     }
+
+    // ==================== CONNECTION & LIFECYCLE ====================
 
     private async Task OnInitialShownAsync()
     {
@@ -799,7 +1141,7 @@ public sealed class MainForm : Form
         if (dlg.ShowDialog(this) != DialogResult.OK)
         {
             if (!_isConnected)
-                SetStatus("Подключение не выполнено. Нажмите «Подключение к БД...» в верхнем правом углу.");
+                SetStatus("Подключение не выполнено");
             return;
         }
 
@@ -812,8 +1154,9 @@ public sealed class MainForm : Form
 
     private void UpdateConnectionBanner()
     {
-        _lblConnInfo.Text =
-            $"Сервер: {_db.Settings.Host}:{_db.Settings.Port}  |  БД: {_db.Settings.Database}  |  Схема: {_db.Settings.Schema}  |  Пользователь: {_db.Settings.Username}";
+        _lblConnStatusDot.Text = "● Подключено";
+        _lblConnStatusDot.ForeColor = Color.FromArgb(52, 211, 153);
+        _lblConnSummary.Text = $"{_db.Settings.Host}:{_db.Settings.Port}\nБД: {_db.Settings.Database} ({_db.Settings.Schema})";
     }
 
     private async Task LoadSchemasComboAsync()
@@ -881,7 +1224,7 @@ public sealed class MainForm : Form
             {
                 _gridData.DataSource = null;
                 _gridStructCols.Rows.Clear();
-                SetStatus($"В схеме «{_db.Settings.Schema}» таблицы не найдены.");
+                SetStatus($"Схема «{_db.Settings.Schema}» пуста");
             }
         }
         catch (Exception ex)
@@ -890,7 +1233,7 @@ public sealed class MainForm : Form
         }
     }
 
-    // ==================== TAB 1: TABLE DATA ====================
+    // ==================== PAGE 1 LOGIC: TABLE DATA ====================
 
     private async Task LoadSelectedTableDataAsync()
     {
@@ -927,7 +1270,8 @@ public sealed class MainForm : Form
                 filterVal);
 
             _gridData.DataSource = _currentTableData;
-            SetStatus($"Таблица {table}: загружено строк {_currentTableData.Rows.Count}.");
+            UiTheme.AutoFitGrid(_gridData);
+            SetStatus($"Таблица {table} • строк: {_currentTableData.Rows.Count}");
         }
         catch (Exception ex)
         {
@@ -953,7 +1297,7 @@ public sealed class MainForm : Form
         {
             await _db.InsertRowAsync(_db.Settings.Schema, table, _currentTableColumns, dlg.CollectedValues);
             await LoadSelectedTableDataAsync();
-            SetStatus($"В таблицу «{table}» добавлена новая запись.");
+            SetStatus($"Добавлена запись в «{table}»");
         }
         catch (Exception ex)
         {
@@ -997,7 +1341,7 @@ public sealed class MainForm : Form
         {
             await _db.UpdateRowAsync(_db.Settings.Schema, table, dlg.CollectedValues, pkValues);
             await LoadSelectedTableDataAsync();
-            SetStatus($"Запись в таблице «{table}» обновлена.");
+            SetStatus($"Обновлена запись в «{table}»");
         }
         catch (Exception ex)
         {
@@ -1020,14 +1364,8 @@ public sealed class MainForm : Form
 
         var table = _cmbDataTable.SelectedItem.ToString()!;
         int count = _gridData.SelectedRows.Count;
-        var confirm = MessageBox.Show(
-            this,
-            $"Удалить выбранные записи ({count} шт.) из таблицы «{table}»?",
-            "Подтверждение удаления",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning);
-
-        if (confirm != DialogResult.Yes)
+        if (MessageBox.Show(this, $"Удалить выбранные записи ({count} шт.) из таблицы «{table}»?",
+            "Подтверждение удаления", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
 
         var pkRows = new List<Dictionary<string, object?>>();
@@ -1049,7 +1387,7 @@ public sealed class MainForm : Form
         {
             int deleted = await _db.DeleteRowsAsync(_db.Settings.Schema, table, pkRows);
             await LoadSelectedTableDataAsync();
-            SetStatus($"Удалено записей: {deleted}.");
+            SetStatus($"Удалено строк: {deleted}");
         }
         catch (Exception ex)
         {
@@ -1095,7 +1433,7 @@ public sealed class MainForm : Form
             }
 
             ExcelExportService.ExportDatabase(dict, sfd.FileName);
-            SetStatus($"Вся база экспортирована в {sfd.FileName}");
+            SetStatus($"Экспортировано таблиц: {tables.Count}");
             MessageBox.Show(this, $"База данных успешно экспортирована:\n{sfd.FileName}", "Экспорт в Excel",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1109,7 +1447,7 @@ public sealed class MainForm : Form
         }
     }
 
-    // ==================== TAB 2: DB STRUCTURE ====================
+    // ==================== PAGE 2 LOGIC: DB STRUCTURE ====================
 
     private async Task LoadStructColumnsAsync()
     {
@@ -1132,6 +1470,7 @@ public sealed class MainForm : Form
                     c.IsForeignKey ? $"{c.ForeignTable}({c.ForeignColumn})" : "",
                     c.IsAutoGenerated ? "Да" : "");
             }
+            UiTheme.AutoFitGrid(_gridStructCols);
         }
         catch (Exception ex)
         {
@@ -1153,7 +1492,7 @@ public sealed class MainForm : Form
         {
             await _db.CreateTableAsync(_db.Settings.Schema, dlg.TableName, dlg.Columns);
             await ReloadSchemaObjectsAsync();
-            SetStatus($"Создана новая таблица «{dlg.TableName}».");
+            SetStatus($"Создана таблица «{dlg.TableName}»");
         }
         catch (Exception ex)
         {
@@ -1167,21 +1506,16 @@ public sealed class MainForm : Form
             return;
 
         var table = _lstStructTables.SelectedItem.ToString()!;
-        var confirm = MessageBox.Show(
-            this,
-            $"Вы действительно хотите удалить таблицу «{table}»? Перед удалением рекомендуется создать резервную копию.",
-            "Удаление таблицы",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning);
-
-        if (confirm != DialogResult.Yes)
+        if (MessageBox.Show(this,
+            $"Удалить таблицу «{table}»? Перед удалением рекомендуется создать резервную копию.",
+            "Удаление таблицы", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
 
         try
         {
             await _db.DropTableAsync(_db.Settings.Schema, table, _chkDropTableCascade.Checked);
             await ReloadSchemaObjectsAsync();
-            SetStatus($"Таблица «{table}» удалена.");
+            SetStatus($"Удалена таблица «{table}»");
         }
         catch (Exception ex)
         {
@@ -1204,7 +1538,7 @@ public sealed class MainForm : Form
             await _db.AddColumnAsync(_db.Settings.Schema, table, dlg.ToNewColumnDefinition());
             await LoadStructColumnsAsync();
             await LoadSelectedTableDataAsync();
-            SetStatus($"В таблицу «{table}» добавлено поле «{dlg.ColumnName}».");
+            SetStatus($"Добавлено поле «{dlg.ColumnName}»");
         }
         catch (Exception ex)
         {
@@ -1240,7 +1574,7 @@ public sealed class MainForm : Form
 
             await LoadStructColumnsAsync();
             await LoadSelectedTableDataAsync();
-            SetStatus($"Поле «{col.Name}» обновлено.");
+            SetStatus($"Обновлено поле «{col.Name}»");
         }
         catch (Exception ex)
         {
@@ -1259,14 +1593,8 @@ public sealed class MainForm : Form
 
         var table = _lstStructTables.SelectedItem.ToString()!;
         var col = _selectedStructColumns[idx];
-        var confirm = MessageBox.Show(
-            this,
-            $"Удалить поле «{col.Name}» из таблицы «{table}»?",
-            "Удаление столбца",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning);
-
-        if (confirm != DialogResult.Yes)
+        if (MessageBox.Show(this, $"Удалить поле «{col.Name}» из таблицы «{table}»?",
+            "Удаление столбца", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
 
         try
@@ -1274,7 +1602,7 @@ public sealed class MainForm : Form
             await _db.DropColumnAsync(_db.Settings.Schema, table, col.Name, _chkDropColCascade.Checked);
             await LoadStructColumnsAsync();
             await LoadSelectedTableDataAsync();
-            SetStatus($"Поле «{col.Name}» удалено.");
+            SetStatus($"Удалено поле «{col.Name}»");
         }
         catch (Exception ex)
         {
@@ -1282,7 +1610,7 @@ public sealed class MainForm : Form
         }
     }
 
-    // ==================== TAB 3: PREBUILT LAB 5 & LAB 6 QUERIES ====================
+    // ==================== PAGE 3 LOGIC: LAB 5 & LAB 6 QUERIES ====================
 
     private void LoadQueriesList()
     {
@@ -1307,7 +1635,7 @@ public sealed class MainForm : Form
         {
             _txtQueryDesc.Clear();
             _txtQuerySqlReadOnly.Clear();
-            _btnDeleteUserQuery.Enabled = false;
+            _btnDeleteUserQuery.Visible = false;
         }
     }
 
@@ -1327,7 +1655,7 @@ public sealed class MainForm : Form
 
         _txtQueryDesc.Text = q.Description;
         _txtQuerySqlReadOnly.Text = q.Sql;
-        _btnDeleteUserQuery.Enabled = !q.IsBuiltIn;
+        _btnDeleteUserQuery.Visible = !q.IsBuiltIn;
     }
 
     private async Task RunSelectedPrebuiltQueryAsync()
@@ -1350,8 +1678,9 @@ public sealed class MainForm : Form
             var res = await _db.ExecuteQueryAsync(sql, useTransaction: true);
             _lastQueryResult = res.Table;
             _gridQueryResult.DataSource = res.Table;
+            UiTheme.AutoFitGrid(_gridQueryResult);
             int rows = res.Table?.Rows.Count ?? 0;
-            SetStatus($"Выполнен запрос «{q.Title}»: строк {rows}, время {res.Elapsed.TotalMilliseconds:F0} мс.");
+            SetStatus($"Строк: {rows} • {res.Elapsed.TotalMilliseconds:F0} мс");
         }
         catch (Exception ex)
         {
@@ -1382,7 +1711,7 @@ public sealed class MainForm : Form
         else
             _queryRepo.ExportQueryToSql(q, sfd.FileName);
 
-        SetStatus($"Запрос сохранён: {sfd.FileName}");
+        SetStatus($"Сохранено: {Path.GetFileName(sfd.FileName)}");
         MessageBox.Show(this, $"Запрос сохранён в файл:\n{sfd.FileName}", "Сохранение запроса",
             MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
@@ -1399,10 +1728,10 @@ public sealed class MainForm : Form
 
         _queryRepo.DeleteUserQuery(q.Id);
         LoadQueriesList();
-        SetStatus("Пользовательский запрос удалён.");
+        SetStatus("Пользовательский запрос удалён");
     }
 
-    // ==================== TAB 4: VISUAL QUERY BUILDER ====================
+    // ==================== PAGE 4 LOGIC: VISUAL QUERY BUILDER ====================
 
     private async Task OnBuilderTableChangedAsync()
     {
@@ -1534,7 +1863,8 @@ public sealed class MainForm : Form
             var res = await _db.ExecuteQueryAsync(sql, parameters, useTransaction: true);
             _lastBuilderResult = res.Table;
             _gridBuilderResult.DataSource = res.Table;
-            SetStatus($"Конструктор: получено строк {res.Table?.Rows.Count ?? 0} ({res.Elapsed.TotalMilliseconds:F0} мс).");
+            UiTheme.AutoFitGrid(_gridBuilderResult);
+            SetStatus($"Конструктор • строк: {res.Table?.Rows.Count ?? 0} • {res.Elapsed.TotalMilliseconds:F0} мс");
         }
         catch (Exception ex)
         {
@@ -1546,7 +1876,7 @@ public sealed class MainForm : Form
         }
     }
 
-    // ==================== TAB 5: CUSTOM SQL / TRANSACTIONS ====================
+    // ==================== PAGE 5 LOGIC: CUSTOM SQL ====================
 
     private async Task RunCustomSqlAsync()
     {
@@ -1566,19 +1896,18 @@ public sealed class MainForm : Form
 
             if (res.Table is not null)
             {
-                _lblCustomMeta.Text = $"Выполнено за {res.Elapsed.TotalMilliseconds:F0} мс. Получено строк: {res.Table.Rows.Count}.";
+                UiTheme.AutoFitGrid(_gridCustomResult);
+                SetStatus($"SQL выполнен • строк: {res.Table.Rows.Count} • {res.Elapsed.TotalMilliseconds:F0} мс");
             }
             else
             {
-                _lblCustomMeta.Text = $"Команда выполнена за {res.Elapsed.TotalMilliseconds:F0} мс. Затронуто строк: {res.RecordsAffected}.";
+                SetStatus($"Команда выполнена • затронуто: {res.RecordsAffected} • {res.Elapsed.TotalMilliseconds:F0} мс");
                 await ReloadSchemaObjectsAsync();
             }
-
-            SetStatus(_lblCustomMeta.Text);
         }
         catch (Exception ex)
         {
-            _lblCustomMeta.Text = "Ошибка (транзакция отменена): " + ex.Message;
+            SetStatus("Ошибка SQL (транзакция отменена)");
             UiTheme.ShowError(this, "Ошибка выполнения SQL", ex);
         }
         finally
@@ -1603,8 +1932,8 @@ public sealed class MainForm : Form
 
         _queryRepo.AddUserQuery(dlg.QueryTitle, dlg.QueryDescription, sql, dlg.QueryCategory);
         LoadQueriesList();
-        SetStatus($"Запрос «{dlg.QueryTitle}» сохранён в queries.json.");
-        MessageBox.Show(this, "Запрос сохранён и доступен на вкладке «Запросы ЛР №5 и №6» (в разделе «Пользовательские запросы»).",
+        SetStatus($"Сохранён запрос «{dlg.QueryTitle}»");
+        MessageBox.Show(this, "Запрос сохранён в библиотеку (раздел «Запросы ЛР №5 и №6» → «Пользовательские запросы»).",
             "Сохранено", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
@@ -1621,11 +1950,11 @@ public sealed class MainForm : Form
         if (sfd.ShowDialog(this) == DialogResult.OK)
         {
             File.WriteAllText(sfd.FileName, sqlText.Trim() + Environment.NewLine, Encoding.UTF8);
-            SetStatus($"SQL-файл сохранён: {sfd.FileName}");
+            SetStatus($"Сохранён {Path.GetFileName(sfd.FileName)}");
         }
     }
 
-    // ==================== TAB 6: BACKUP & RESTORE ====================
+    // ==================== PAGE 6 LOGIC: BACKUP & RESTORE ====================
 
     private async Task CreatePgDumpAsync(bool plainSql)
     {
@@ -1646,6 +1975,7 @@ public sealed class MainForm : Form
             await _backupService.CreatePgDumpBackupAsync(_db.Settings, sfd.FileName, plainSql);
             _txtPgBackupPath.Text = sfd.FileName;
             AppendBackupLog($"[pg_dump] Создана резервная копия: {sfd.FileName}");
+            SetStatus("Резервная копия создана");
             MessageBox.Show(this, $"Резервная копия создана:\n{sfd.FileName}", "Резервное копирование",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1678,6 +2008,7 @@ public sealed class MainForm : Form
             await _backupService.RestoreFullPgBackupAsync(_db.Settings, _txtPgBackupPath.Text.Trim());
             await ReloadSchemaObjectsAsync();
             AppendBackupLog($"[pg_restore] Полное восстановление БД из {_txtPgBackupPath.Text}");
+            SetStatus("БД восстановлена");
             MessageBox.Show(this, "База данных восстановлена.", "Восстановление",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1721,6 +2052,7 @@ public sealed class MainForm : Form
                 dataOnly);
             await ReloadSchemaObjectsAsync();
             AppendBackupLog($"[pg_restore] Восстановление {modeText} «{tableName}» завершено.");
+            SetStatus($"Восстановлена таблица «{tableName}»");
             MessageBox.Show(this, $"Восстановление «{tableName}» выполнено.", "Восстановление",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1755,6 +2087,7 @@ public sealed class MainForm : Form
             _txtSnapshotPath.Text = sfd.FileName;
             BindLoadedSnapshot();
             AppendBackupLog($"[JSON-снимок] Сохранено таблиц: {_loadedSnapshot.Tables.Count} → {sfd.FileName}");
+            SetStatus($"Снимок создан ({_loadedSnapshot.Tables.Count} табл.)");
             MessageBox.Show(this, $"Снимок базы данных создан:\n{sfd.FileName}", "Снимок БД",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1798,9 +2131,9 @@ public sealed class MainForm : Form
             return;
 
         foreach (var t in _loadedSnapshot.Tables)
-        {
             _gridSnapshotTables.Rows.Add(t.TableName, t.Columns.Count, t.Rows.Count);
-        }
+
+        UiTheme.AutoFitGrid(_gridSnapshotTables);
     }
 
     private TableBackupSnapshot? GetSelectedSnapshotTable()
@@ -1837,7 +2170,8 @@ public sealed class MainForm : Form
             int rows = await _backupService.RestoreTableFromSnapshotAsync(
                 _db, tblSnap, _db.Settings.Schema, recreateTable: true);
             await ReloadSchemaObjectsAsync();
-            AppendBackupLog($"[JSON-снимок] Таблица «{tblSnap.TableName}» восстановлена (строк вставлено: {rows}).");
+            AppendBackupLog($"[JSON-снимок] Таблица «{tblSnap.TableName}» восстановлена (строк: {rows}).");
+            SetStatus($"Таблица «{tblSnap.TableName}» восстановлена");
             MessageBox.Show(this, $"Таблица «{tblSnap.TableName}» восстановлена. Строк: {rows}.",
                 "Восстановление завершено", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1876,6 +2210,7 @@ public sealed class MainForm : Form
                 _db, tblSnap, _db.Settings.Schema, dlg.SelectedRows);
             await LoadSelectedTableDataAsync();
             AppendBackupLog($"[JSON-снимок] В таблицу «{tblSnap.TableName}» восстановлено строк: {rows}.");
+            SetStatus($"Восстановлено строк: {rows}");
             MessageBox.Show(this, $"Восстановлено строк: {rows} (дубликаты по PK пропущены).",
                 "Восстановление строк", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1911,6 +2246,7 @@ public sealed class MainForm : Form
                 _db, _loadedSnapshot, _db.Settings.Schema);
             await ReloadSchemaObjectsAsync();
             AppendBackupLog($"[JSON-снимок] Полное восстановление завершено. Восстановлено строк: {totalRows}.");
+            SetStatus($"БД восстановлена ({totalRows} строк)");
             MessageBox.Show(this, $"База данных восстановлена из снимка. Строк: {totalRows}.",
                 "Восстановление завершено", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1951,7 +2287,7 @@ public sealed class MainForm : Form
             else
                 ExcelExportService.ExportDataTable(table, sfd.FileName, sheetName);
 
-            SetStatus($"Экспорт выполнен: {sfd.FileName}");
+            SetStatus($"Экспорт: {Path.GetFileName(sfd.FileName)}");
             MessageBox.Show(this, $"Файл успешно сохранён:\n{sfd.FileName}", "Экспорт",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1968,6 +2304,6 @@ public sealed class MainForm : Form
 
     private void SetStatus(string text)
     {
-        _statusLabel.Text = text;
+        _lblStatusBadge.Text = text;
     }
 }
