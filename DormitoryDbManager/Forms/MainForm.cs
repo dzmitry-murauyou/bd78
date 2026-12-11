@@ -1,4 +1,5 @@
 using System.Data;
+using System.Drawing.Drawing2D;
 using System.Text;
 using DormitoryDbManager.Models;
 using DormitoryDbManager.Services;
@@ -43,7 +44,7 @@ public sealed class MainForm : Form
     private readonly TextBox _txtQueryDesc = new();
     private readonly TextBox _txtQuerySqlReadOnly = new();
     private readonly DataGridView _gridQueryResult = new();
-    private readonly Button _btnDeleteUserQuery = UiTheme.CreateButton("Удалить", UiTheme.DangerBtn, 100, 32);
+    private readonly Button _btnDeleteUserQuery = UiTheme.CreateButton("Удалить запрос", UiTheme.DangerBtn, 130, 32);
     private List<SavedQuery> _allQueries = new();
     private List<SavedQuery> _filteredQueries = new();
     private DataTable? _lastQueryResult;
@@ -85,9 +86,9 @@ public sealed class MainForm : Form
         _db = new DatabaseService(initialSettings);
         _queryRepo = new QueryRepository();
 
-        Text = "АИС «Общежитие» — PostgreSQL Manager";
-        Size = new Size(1340, 840);
-        MinimumSize = new Size(1080, 700);
+        Text = "АИС «Общежитие» — PostgreSQL Studio";
+        Size = new Size(1380, 880);
+        MinimumSize = new Size(1100, 720);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
@@ -102,32 +103,52 @@ public sealed class MainForm : Form
     private void BuildWebShell()
     {
         // 1. Left Sidebar
-        var sidebar = new Panel
+        var sidebar = new DoubleBufferedPanel
         {
             Dock = DockStyle.Left,
-            Width = 248,
+            Width = 256,
             BackColor = UiTheme.SidebarBg
         };
 
-        var brandPanel = new Panel
+        // Top Hero Brand Card with Architectural Image
+        var brandPanel = new DoubleBufferedPanel
         {
             Dock = DockStyle.Top,
-            Height = 76,
-            Padding = new Padding(18, 16, 16, 12)
+            Height = 142,
+            BackColor = UiTheme.SidebarBg,
+            Padding = new Padding(16, 12, 16, 12)
         };
+        var heroImg = UiTheme.LoadAssetImage("hero_banner.png");
+        if (heroImg is not null)
+        {
+            brandPanel.BackgroundImage = heroImg;
+            brandPanel.BackgroundImageLayout = ImageLayout.Stretch;
+        }
+        brandPanel.Paint += (_, e) =>
+        {
+            using var brush = new LinearGradientBrush(
+                new Rectangle(0, 0, Math.Max(1, brandPanel.Width), Math.Max(1, brandPanel.Height)),
+                Color.FromArgb(45, 15, 23, 42),
+                Color.FromArgb(245, 15, 23, 42),
+                LinearGradientMode.Vertical);
+            e.Graphics.FillRectangle(brush, brandPanel.ClientRectangle);
+        };
+
         brandPanel.Controls.Add(new Label
         {
             Text = "АИС «Общежитие»",
             ForeColor = Color.White,
-            Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-            Dock = DockStyle.Top,
-            Height = 26
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
+            Dock = DockStyle.Bottom,
+            Height = 28
         });
         brandPanel.Controls.Add(new Label
         {
             Text = "PostgreSQL Studio",
-            ForeColor = UiTheme.SidebarMuted,
-            Font = UiTheme.SmallFont,
+            ForeColor = Color.FromArgb(191, 219, 254),
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
             Dock = DockStyle.Bottom,
             Height = 18
         });
@@ -136,15 +157,16 @@ public sealed class MainForm : Form
         var connCardWrap = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 178,
+            Height = 182,
             Padding = new Padding(12)
         };
-        var connCard = new Panel
+        var connCard = new DoubleBufferedPanel
         {
             Dock = DockStyle.Fill,
             BackColor = UiTheme.SidebarCard,
             Padding = new Padding(12)
         };
+        UiTheme.ApplyRoundedRegion(connCard, 10);
 
         var statusRow = new Panel { Dock = DockStyle.Top, Height = 22 };
         _lblConnStatusDot.Text = "● Не подключено";
@@ -153,7 +175,7 @@ public sealed class MainForm : Form
         _lblConnStatusDot.Dock = DockStyle.Fill;
         statusRow.Controls.Add(_lblConnStatusDot);
 
-        _lblConnSummary.Text = "Нажмите кнопку ниже\nдля входа в БД";
+        _lblConnSummary.Text = "Нажмите кнопку ниже\nдля подключения к БД";
         _lblConnSummary.ForeColor = UiTheme.SidebarMuted;
         _lblConnSummary.Font = UiTheme.SmallFont;
         _lblConnSummary.Dock = DockStyle.Top;
@@ -172,7 +194,7 @@ public sealed class MainForm : Form
         });
         _cmbSchema.Left = 52;
         _cmbSchema.Top = 4;
-        _cmbSchema.Width = 148;
+        _cmbSchema.Width = 154;
         _cmbSchema.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbSchema.SelectedIndexChanged += async (_, _) =>
         {
@@ -185,7 +207,7 @@ public sealed class MainForm : Form
         };
         schemaRow.Controls.Add(_cmbSchema);
 
-        var btnConn = UiTheme.CreateButton("Подключение к БД", UiTheme.PrimaryBtn, 198, 34);
+        var btnConn = UiTheme.CreateButton("Подключение к БД", UiTheme.PrimaryBtn, 204, 34);
         btnConn.Dock = DockStyle.Bottom;
         btnConn.Margin = new Padding(0);
         btnConn.Click += async (_, _) => await ShowConnectionDialogAsync();
@@ -200,7 +222,7 @@ public sealed class MainForm : Form
         var navStack = new Panel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(0, 8, 0, 8)
+            Padding = new Padding(10, 10, 10, 8)
         };
 
         var navItems = new[]
@@ -219,9 +241,17 @@ public sealed class MainForm : Form
             var row = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 44,
+                Height = 46,
+                Padding = new Padding(0, 2, 0, 2),
                 BackColor = UiTheme.SidebarBg
             };
+
+            var pill = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = UiTheme.SidebarBg
+            };
+            UiTheme.ApplyRoundedRegion(pill, 8);
 
             var indicator = new Panel
             {
@@ -232,7 +262,7 @@ public sealed class MainForm : Form
 
             var btn = new Button
             {
-                Text = "   " + navItems[i],
+                Text = "  " + navItems[i],
                 Dock = DockStyle.Fill,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = UiTheme.SidebarBg,
@@ -246,8 +276,9 @@ public sealed class MainForm : Form
             btn.FlatAppearance.MouseOverBackColor = UiTheme.SidebarHover;
             btn.Click += (_, _) => SelectPage(pageIdx);
 
-            row.Controls.Add(btn);
-            row.Controls.Add(indicator);
+            pill.Controls.Add(btn);
+            pill.Controls.Add(indicator);
+            row.Controls.Add(pill);
             navStack.Controls.Add(row);
 
             _navButtons.Insert(0, btn);
@@ -259,14 +290,14 @@ public sealed class MainForm : Form
         sidebar.Controls.Add(brandPanel);
 
         // 2. Right Main Content Shell
-        var mainShell = new Panel
+        var mainShell = new DoubleBufferedPanel
         {
             Dock = DockStyle.Fill,
             BackColor = UiTheme.PageBg
         };
 
         // Top white bar
-        var topBar = new Panel
+        var topBar = new DoubleBufferedPanel
         {
             Dock = DockStyle.Top,
             Height = 60,
@@ -285,23 +316,32 @@ public sealed class MainForm : Form
         _lblPageTitle.AutoSize = true;
         _lblPageTitle.TextAlign = ContentAlignment.MiddleLeft;
 
-        _lblStatusBadge.Font = UiTheme.SmallFont;
-        _lblStatusBadge.ForeColor = UiTheme.TextMuted;
+        _lblStatusBadge.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+        _lblStatusBadge.ForeColor = UiTheme.PrimaryBtn;
+        _lblStatusBadge.BackColor = Color.FromArgb(239, 246, 255);
+        _lblStatusBadge.Padding = new Padding(10, 5, 10, 5);
         _lblStatusBadge.Dock = DockStyle.Right;
         _lblStatusBadge.AutoSize = true;
-        _lblStatusBadge.TextAlign = ContentAlignment.MiddleRight;
+        _lblStatusBadge.TextAlign = ContentAlignment.MiddleCenter;
         _lblStatusBadge.Text = "Ожидание подключения";
+        UiTheme.ApplyRoundedRegion(_lblStatusBadge, 8);
 
         topBar.Controls.Add(_lblPageTitle);
         topBar.Controls.Add(_lblStatusBadge);
 
-        // Page host container
-        var pageHost = new Panel
+        // Page host container with subtle web mesh background image
+        var pageHost = new DoubleBufferedPanel
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(18),
             BackColor = UiTheme.PageBg
         };
+        var bgImg = UiTheme.LoadAssetImage("app_bg.png");
+        if (bgImg is not null)
+        {
+            pageHost.BackgroundImage = bgImg;
+            pageHost.BackgroundImageLayout = ImageLayout.Stretch;
+        }
 
         _pages.Add(BuildDataPage());
         _pages.Add(BuildStructurePage());
@@ -313,6 +353,7 @@ public sealed class MainForm : Form
         foreach (var p in _pages)
         {
             p.Dock = DockStyle.Fill;
+            p.BackColor = Color.Transparent;
             p.Visible = false;
             pageHost.Controls.Add(p);
         }
@@ -371,41 +412,42 @@ public sealed class MainForm : Form
 
     private Panel BuildDataPage()
     {
-        var page = new Panel { BackColor = UiTheme.PageBg };
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
 
-        // Filter card
-        var filterCard = UiTheme.CreateCard(new Padding(12, 10, 12, 10));
+        // Filter card (wraps cleanly if window shrinks)
+        var filterCard = UiTheme.CreateCard(new Padding(14, 10, 14, 8));
         filterCard.Dock = DockStyle.Top;
-        filterCard.Height = 56;
+        filterCard.AutoSize = true;
 
         var filterFlow = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            WrapContents = false,
-            Padding = new Padding(0, 1, 0, 0)
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            WrapContents = true,
+            BackColor = Color.White
         };
 
-        filterFlow.Controls.Add(new Label { Text = "Таблица:", AutoSize = true, Margin = new Padding(0, 7, 6, 0), Font = UiTheme.BoldFont });
-        _cmbDataTable.Width = 195;
+        filterFlow.Controls.Add(new Label { Text = "Таблица:", AutoSize = true, Margin = new Padding(0, 8, 6, 4), Font = UiTheme.BoldFont });
+        _cmbDataTable.Width = 185;
         _cmbDataTable.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbDataTable.Margin = new Padding(0, 3, 6, 0);
+        _cmbDataTable.Margin = new Padding(0, 4, 6, 4);
         _cmbDataTable.SelectedIndexChanged += async (_, _) => await LoadSelectedTableDataAsync();
         filterFlow.Controls.Add(_cmbDataTable);
 
         var btnRefresh = UiTheme.CreateSecondaryButton("↻", 36, 30);
-        btnRefresh.Margin = new Padding(0, 2, 14, 0);
+        btnRefresh.Margin = new Padding(0, 3, 14, 4);
         btnRefresh.Click += async (_, _) => await LoadSelectedTableDataAsync();
         filterFlow.Controls.Add(btnRefresh);
 
-        filterFlow.Controls.Add(new Label { Text = "Фильтр:", AutoSize = true, Margin = new Padding(0, 7, 6, 0), ForeColor = UiTheme.TextMuted });
-        _cmbFilterCol.Width = 145;
+        filterFlow.Controls.Add(new Label { Text = "Фильтр:", AutoSize = true, Margin = new Padding(0, 8, 6, 4), ForeColor = UiTheme.TextMuted });
+        _cmbFilterCol.Width = 140;
         _cmbFilterCol.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbFilterCol.Margin = new Padding(0, 3, 6, 0);
+        _cmbFilterCol.Margin = new Padding(0, 4, 6, 4);
         filterFlow.Controls.Add(_cmbFilterCol);
 
-        _cmbFilterOp.Width = 128;
+        _cmbFilterOp.Width = 124;
         _cmbFilterOp.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbFilterOp.Margin = new Padding(0, 3, 6, 0);
+        _cmbFilterOp.Margin = new Padding(0, 4, 6, 4);
         _cmbFilterOp.Items.AddRange(new object[]
         {
             "Содержит", "Равно", "Не равно", "Начинается с", "Больше (>)", "Меньше (<)", "IS NULL", "IS NOT NULL"
@@ -413,18 +455,18 @@ public sealed class MainForm : Form
         _cmbFilterOp.SelectedIndex = 0;
         filterFlow.Controls.Add(_cmbFilterOp);
 
-        _txtFilterVal.Width = 165;
-        _txtFilterVal.Margin = new Padding(0, 4, 8, 0);
+        _txtFilterVal.Width = 155;
+        _txtFilterVal.Margin = new Padding(0, 5, 8, 4);
         _txtFilterVal.PlaceholderText = "Значение...";
         filterFlow.Controls.Add(_txtFilterVal);
 
         var btnApply = UiTheme.CreateButton("Найти", UiTheme.PrimaryBtn, 82, 30);
-        btnApply.Margin = new Padding(0, 2, 6, 0);
+        btnApply.Margin = new Padding(0, 3, 6, 4);
         btnApply.Click += async (_, _) => await LoadSelectedTableDataAsync();
         filterFlow.Controls.Add(btnApply);
 
         var btnReset = UiTheme.CreateSecondaryButton("Сброс", 76, 30);
-        btnReset.Margin = new Padding(0, 2, 0, 0);
+        btnReset.Margin = new Padding(0, 3, 0, 4);
         btnReset.Click += async (_, _) =>
         {
             _txtFilterVal.Clear();
@@ -435,18 +477,29 @@ public sealed class MainForm : Form
 
         filterCard.Controls.Add(filterFlow);
 
-        // Action strip
-        var actionBar = new Panel { Dock = DockStyle.Top, Height = 52, Padding = new Padding(0, 10, 0, 8) };
-        var leftActions = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 520, WrapContents = false };
-        var rightActions = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 380, FlowDirection = FlowDirection.RightToLeft, WrapContents = false };
+        // Action strip (responsive TableLayoutPanel so CRUD & Excel buttons never overlap)
+        var actionBar = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 52,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(0, 10, 0, 6),
+            BackColor = Color.Transparent
+        };
+        actionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+        actionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
 
-        var btnAddRow = UiTheme.CreateButton("+ Добавить", UiTheme.SuccessBtn, 125, 34);
-        var btnEditRow = UiTheme.CreateButton("Изменить", UiTheme.PrimaryBtn, 115, 34);
+        var leftActions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
+        var rightActions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
+
+        var btnAddRow = UiTheme.CreateButton("+ Добавить", UiTheme.SuccessBtn, 122, 34);
+        var btnEditRow = UiTheme.CreateButton("Изменить", UiTheme.PrimaryBtn, 112, 34);
         var btnDelRow = UiTheme.CreateButton("Удалить", UiTheme.DangerBtn, 110, 34);
 
-        var btnExportAll = UiTheme.CreateSecondaryButton("Excel: вся БД", 135, 34);
+        var btnExportAll = UiTheme.CreateSecondaryButton("Excel: вся БД", 130, 34);
         btnExportAll.Margin = new Padding(0);
-        var btnExportTable = UiTheme.CreateButton("Excel: таблица", UiTheme.SuccessBtn, 145, 34);
+        var btnExportTable = UiTheme.CreateButton("Excel: таблица", UiTheme.SuccessBtn, 142, 34);
 
         btnAddRow.Click += async (_, _) => await OnAddRowAsync();
         btnEditRow.Click += async (_, _) => await OnEditRowAsync();
@@ -461,11 +514,11 @@ public sealed class MainForm : Form
         rightActions.Controls.Add(btnExportAll);
         rightActions.Controls.Add(btnExportTable);
 
-        actionBar.Controls.Add(leftActions);
-        actionBar.Controls.Add(rightActions);
+        actionBar.Controls.Add(leftActions, 0, 0);
+        actionBar.Controls.Add(rightActions, 1, 0);
 
         // Data Grid Card
-        var gridCard = UiTheme.CreateCard(new Padding(1));
+        var gridCard = UiTheme.CreateCard(new Padding(2));
         gridCard.Dock = DockStyle.Fill;
 
         UiTheme.StyleGrid(_gridData);
@@ -488,15 +541,17 @@ public sealed class MainForm : Form
 
     private Panel BuildStructurePage()
     {
-        var page = new Panel { BackColor = UiTheme.PageBg };
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
 
         var split = new SplitContainer
         {
+            Size = new Size(1060, 720),
             Dock = DockStyle.Fill,
             SplitterDistance = 285,
-            SplitterWidth = 12,
-            BackColor = UiTheme.PageBg,
-            Panel1MinSize = 230
+            SplitterWidth = 14,
+            BackColor = Color.Transparent,
+            Panel1MinSize = 240,
+            Panel2MinSize = 420
         };
 
         // Left Card: Tables
@@ -518,24 +573,37 @@ public sealed class MainForm : Form
         _lstStructTables.IntegralHeight = false;
         _lstStructTables.SelectedIndexChanged += async (_, _) => await LoadStructColumnsAsync();
 
-        var leftFooter = new Panel { Dock = DockStyle.Bottom, Height = 104, Padding = new Padding(0, 10, 0, 0) };
+        var leftFooter = new TableLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 114,
+            ColumnCount = 1,
+            RowCount = 3,
+            Padding = new Padding(0, 8, 0, 0),
+            BackColor = Color.White
+        };
+        leftFooter.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        leftFooter.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        leftFooter.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+
         var btnCreateTable = UiTheme.CreateButton("+ Создать таблицу", UiTheme.SuccessBtn, 220, 34);
-        btnCreateTable.Dock = DockStyle.Top;
+        btnCreateTable.Dock = DockStyle.Fill;
+        btnCreateTable.Margin = new Padding(0, 0, 0, 6);
         btnCreateTable.Click += async (_, _) => await OnCreateTableAsync();
+
+        var btnDropTable = UiTheme.CreateButton("Удалить таблицу", UiTheme.DangerBtn, 220, 34);
+        btnDropTable.Dock = DockStyle.Fill;
+        btnDropTable.Margin = new Padding(0, 0, 0, 4);
+        btnDropTable.Click += async (_, _) => await OnDropTableAsync();
 
         _chkDropTableCascade.Text = "Каскадное удаление (CASCADE)";
         _chkDropTableCascade.Font = UiTheme.SmallFont;
         _chkDropTableCascade.ForeColor = UiTheme.TextMuted;
-        _chkDropTableCascade.Dock = DockStyle.Bottom;
-        _chkDropTableCascade.Height = 22;
+        _chkDropTableCascade.Dock = DockStyle.Fill;
 
-        var btnDropTable = UiTheme.CreateButton("Удалить таблицу", UiTheme.DangerBtn, 220, 34);
-        btnDropTable.Dock = DockStyle.Bottom;
-        btnDropTable.Click += async (_, _) => await OnDropTableAsync();
-
-        leftFooter.Controls.Add(btnCreateTable);
-        leftFooter.Controls.Add(btnDropTable);
-        leftFooter.Controls.Add(_chkDropTableCascade);
+        leftFooter.Controls.Add(btnCreateTable, 0, 0);
+        leftFooter.Controls.Add(btnDropTable, 0, 1);
+        leftFooter.Controls.Add(_chkDropTableCascade, 0, 2);
 
         leftCard.Controls.Add(_lstStructTables);
         leftCard.Controls.Add(leftFooter);
@@ -546,24 +614,32 @@ public sealed class MainForm : Form
         var rightCard = UiTheme.CreateCard(new Padding(14));
         rightCard.Dock = DockStyle.Fill;
 
-        var rightHeader = new Panel { Dock = DockStyle.Top, Height = 46 };
-        rightHeader.Controls.Add(new Label
+        var rightHeader = new Panel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            Padding = new Padding(0, 0, 0, 10)
+        };
+        var lblColsTitle = new Label
         {
             Text = "Столбцы выбранной таблицы",
-            Dock = DockStyle.Left,
-            Width = 240,
+            Dock = DockStyle.Top,
+            Height = 26,
             Font = UiTheme.SectionTitleFont,
-            TextAlign = ContentAlignment.MiddleLeft
-        });
+            ForeColor = UiTheme.TextMain
+        };
 
         var colBtns = new FlowLayoutPanel
         {
-            Dock = DockStyle.Right,
-            Width = 490,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
-            Padding = new Padding(0, 4, 0, 0)
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            WrapContents = true,
+            Padding = new Padding(0, 6, 0, 0)
         };
+
+        var btnAddCol = UiTheme.CreateButton("+ Добавить поле", UiTheme.SuccessBtn, 145, 32);
+        var btnEditCol = UiTheme.CreateButton("Изменить поле", UiTheme.PrimaryBtn, 135, 32);
+        var btnDropCol = UiTheme.CreateButton("Удалить поле", UiTheme.DangerBtn, 130, 32);
 
         _chkDropColCascade.Text = "CASCADE";
         _chkDropColCascade.Font = UiTheme.SmallFont;
@@ -571,20 +647,17 @@ public sealed class MainForm : Form
         _chkDropColCascade.AutoSize = true;
         _chkDropColCascade.Margin = new Padding(4, 8, 0, 0);
 
-        var btnDropCol = UiTheme.CreateButton("Удалить поле", UiTheme.DangerBtn, 122, 32);
-        var btnEditCol = UiTheme.CreateButton("Изменить", UiTheme.PrimaryBtn, 108, 32);
-        var btnAddCol = UiTheme.CreateButton("+ Поле", UiTheme.SuccessBtn, 98, 32);
-
         btnAddCol.Click += async (_, _) => await OnAddColumnAsync();
         btnEditCol.Click += async (_, _) => await OnEditColumnAsync();
         btnDropCol.Click += async (_, _) => await OnDropColumnAsync();
 
-        colBtns.Controls.Add(_chkDropColCascade);
-        colBtns.Controls.Add(btnDropCol);
-        colBtns.Controls.Add(btnEditCol);
         colBtns.Controls.Add(btnAddCol);
+        colBtns.Controls.Add(btnEditCol);
+        colBtns.Controls.Add(btnDropCol);
+        colBtns.Controls.Add(_chkDropColCascade);
 
         rightHeader.Controls.Add(colBtns);
+        rightHeader.Controls.Add(lblColsTitle);
 
         UiTheme.StyleGrid(_gridStructCols);
         _gridStructCols.Dock = DockStyle.Fill;
@@ -608,15 +681,17 @@ public sealed class MainForm : Form
 
     private Panel BuildPrebuiltQueriesPage()
     {
-        var page = new Panel { BackColor = UiTheme.PageBg };
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
 
-        var split = new SplitContainer
+        var mainSplit = new SplitContainer
         {
+            Size = new Size(1060, 740),
             Dock = DockStyle.Fill,
-            SplitterDistance = 365,
-            SplitterWidth = 12,
-            BackColor = UiTheme.PageBg,
-            Panel1MinSize = 290
+            SplitterDistance = 355,
+            SplitterWidth = 14,
+            BackColor = Color.Transparent,
+            Panel1MinSize = 280,
+            Panel2MinSize = 460
         };
 
         // Left Card: Category + Query list
@@ -645,17 +720,26 @@ public sealed class MainForm : Form
 
         leftCard.Controls.Add(_lstQueries);
         leftCard.Controls.Add(catWrap);
-        split.Panel1.Controls.Add(leftCard);
+        mainSplit.Panel1.Controls.Add(leftCard);
 
-        // Right side: Top SQL/Description card + Bottom Grid card
-        var rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.PageBg };
+        // Right Side: Vertical Split (Compact SQL Card at top + Large Resizable Result Window at bottom!)
+        var rightSplit = new SplitContainer
+        {
+            Size = new Size(680, 740),
+            Dock = DockStyle.Fill,
+            Orientation = Orientation.Horizontal,
+            SplitterDistance = 195,
+            SplitterWidth = 12,
+            BackColor = Color.Transparent,
+            Panel1MinSize = 165,
+            Panel2MinSize = 300
+        };
 
-        var topCard = UiTheme.CreateCard(new Padding(14));
-        topCard.Dock = DockStyle.Top;
-        topCard.Height = 236;
+        var topCard = UiTheme.CreateCard(new Padding(14, 12, 14, 10));
+        topCard.Dock = DockStyle.Fill;
 
         _txtQueryDesc.Dock = DockStyle.Top;
-        _txtQueryDesc.Height = 46;
+        _txtQueryDesc.Height = 38;
         _txtQueryDesc.Multiline = true;
         _txtQueryDesc.ReadOnly = true;
         _txtQueryDesc.BorderStyle = BorderStyle.None;
@@ -667,7 +751,7 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             BackColor = Color.FromArgb(248, 250, 252),
-            Padding = new Padding(10, 8, 10, 8)
+            Padding = new Padding(10, 6, 10, 6)
         };
         _txtQuerySqlReadOnly.Dock = DockStyle.Fill;
         _txtQuerySqlReadOnly.Multiline = true;
@@ -682,22 +766,21 @@ public sealed class MainForm : Form
         var btnBar = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 44,
-            Padding = new Padding(0, 10, 0, 0),
-            WrapContents = false
+            AutoSize = true,
+            WrapContents = true,
+            Padding = new Padding(0, 8, 0, 0)
         };
 
-        var btnRun = UiTheme.CreateButton("▶ Выполнить", UiTheme.SuccessBtn, 130, 32);
-        var btnSaveSql = UiTheme.CreateSecondaryButton("Экспорт .sql", 115, 32);
-        var btnSaveJson = UiTheme.CreateSecondaryButton("Экспорт .json", 120, 32);
-        var btnExportXlsx = UiTheme.CreateButton("Excel (.xlsx)", UiTheme.PrimaryBtn, 125, 32);
+        var btnRun = UiTheme.CreateButton("▶ Выполнить", UiTheme.SuccessBtn, 125, 32);
+        var btnExportXlsx = UiTheme.CreateButton("Excel (.xlsx)", UiTheme.PrimaryBtn, 120, 32);
+        var btnSaveSql = UiTheme.CreateSecondaryButton("Экспорт .sql", 110, 32);
+        var btnSaveJson = UiTheme.CreateSecondaryButton("Экспорт .json", 115, 32);
 
         btnRun.Click += async (_, _) => await RunSelectedPrebuiltQueryAsync();
+        btnExportXlsx.Click += (_, _) => ExportDataTableDialog(_lastQueryResult, "query_result.xlsx");
         btnSaveSql.Click += (_, _) => SaveSelectedQueryToFile(asJson: false);
         btnSaveJson.Click += (_, _) => SaveSelectedQueryToFile(asJson: true);
-        btnExportXlsx.Click += (_, _) => ExportDataTableDialog(_lastQueryResult, "query_result.xlsx");
         _btnDeleteUserQuery.Click += (_, _) => DeleteSelectedUserQuery();
-        _btnDeleteUserQuery.Visible = false;
 
         btnBar.Controls.Add(btnRun);
         btnBar.Controls.Add(btnExportXlsx);
@@ -709,20 +792,17 @@ public sealed class MainForm : Form
         topCard.Controls.Add(btnBar);
         topCard.Controls.Add(_txtQueryDesc);
 
-        var gridSpacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = UiTheme.PageBg };
-
-        var gridCard = UiTheme.CreateCard(new Padding(1));
+        var gridCard = UiTheme.CreateCard(new Padding(2));
         gridCard.Dock = DockStyle.Fill;
         UiTheme.StyleGrid(_gridQueryResult);
         _gridQueryResult.Dock = DockStyle.Fill;
         gridCard.Controls.Add(_gridQueryResult);
 
-        rightPanel.Controls.Add(gridCard);
-        rightPanel.Controls.Add(gridSpacer);
-        rightPanel.Controls.Add(topCard);
-        split.Panel2.Controls.Add(rightPanel);
+        rightSplit.Panel1.Controls.Add(topCard);
+        rightSplit.Panel2.Controls.Add(gridCard);
+        mainSplit.Panel2.Controls.Add(rightSplit);
 
-        page.Controls.Add(split);
+        page.Controls.Add(mainSplit);
         return page;
     }
 
@@ -730,19 +810,32 @@ public sealed class MainForm : Form
 
     private Panel BuildQueryBuilderPage()
     {
-        var page = new Panel { BackColor = UiTheme.PageBg };
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
+
+        var split = new SplitContainer
+        {
+            Size = new Size(1060, 740),
+            Dock = DockStyle.Fill,
+            Orientation = Orientation.Horizontal,
+            SplitterDistance = 265,
+            SplitterWidth = 12,
+            BackColor = Color.Transparent,
+            Panel1MinSize = 230,
+            Panel2MinSize = 300
+        };
+
+        var topSection = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
 
         var topCard = UiTheme.CreateCard(new Padding(14));
-        topCard.Dock = DockStyle.Top;
-        topCard.Height = 278;
+        topCard.Dock = DockStyle.Fill;
 
-        var leftColBox = new Panel { Dock = DockStyle.Left, Width = 250, Padding = new Padding(0, 0, 14, 0) };
-        var tblLabel = new Label { Text = "Таблица", Dock = DockStyle.Top, Height = 20, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted };
+        var leftColBox = new Panel { Dock = DockStyle.Left, Width = 245, Padding = new Padding(0, 0, 14, 0) };
+        var tblLabel = new Label { Text = "Таблица", Dock = DockStyle.Top, Height = 18, Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted };
         _cmbBuilderTable.Dock = DockStyle.Top;
         _cmbBuilderTable.DropDownStyle = ComboBoxStyle.DropDownList;
         _cmbBuilderTable.SelectedIndexChanged += async (_, _) => await OnBuilderTableChangedAsync();
 
-        var lblCols = new Label { Text = "Столбцы (пусто = все)", Dock = DockStyle.Top, Height = 26, Padding = new Padding(0, 8, 0, 0), Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted };
+        var lblCols = new Label { Text = "Столбцы (пусто = все)", Dock = DockStyle.Top, Height = 24, Padding = new Padding(0, 6, 0, 0), Font = UiTheme.SmallFont, ForeColor = UiTheme.TextMuted };
         _chkBuilderCols.Dock = DockStyle.Fill;
         _chkBuilderCols.BorderStyle = BorderStyle.FixedSingle;
         _chkBuilderCols.CheckOnClick = true;
@@ -759,13 +852,13 @@ public sealed class MainForm : Form
             ColumnCount = 4,
             RowCount = 4
         };
-        rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 118));
+        rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
         rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
         rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
         rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _cmbBuilderWhereCol.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -817,7 +910,7 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             BackColor = Color.FromArgb(248, 250, 252),
-            Padding = new Padding(10, 8, 10, 8)
+            Padding = new Padding(10, 6, 10, 6)
         };
         _txtBuilderSqlPreview.Dock = DockStyle.Fill;
         _txtBuilderSqlPreview.Multiline = true;
@@ -833,7 +926,14 @@ public sealed class MainForm : Form
         topCard.Controls.Add(rightLayout);
         topCard.Controls.Add(leftColBox);
 
-        var actionBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 50, Padding = new Padding(0, 10, 0, 6), WrapContents = false };
+        var actionBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 44,
+            Padding = new Padding(0, 8, 0, 0),
+            WrapContents = false,
+            BackColor = Color.Transparent
+        };
         var btnRunBuilder = UiTheme.CreateButton("▶ Выполнить", UiTheme.SuccessBtn, 135, 34);
         var btnSaveBuilder = UiTheme.CreateButton("Сохранить в запросы", UiTheme.PrimaryBtn, 170, 34);
         var btnExportBuilder = UiTheme.CreateSecondaryButton("Excel (.xlsx)", 125, 34);
@@ -846,15 +946,19 @@ public sealed class MainForm : Form
         actionBar.Controls.Add(btnSaveBuilder);
         actionBar.Controls.Add(btnExportBuilder);
 
-        var gridCard = UiTheme.CreateCard(new Padding(1));
+        topSection.Controls.Add(topCard);
+        topSection.Controls.Add(actionBar);
+
+        var gridCard = UiTheme.CreateCard(new Padding(2));
         gridCard.Dock = DockStyle.Fill;
         UiTheme.StyleGrid(_gridBuilderResult);
         _gridBuilderResult.Dock = DockStyle.Fill;
         gridCard.Controls.Add(_gridBuilderResult);
 
-        page.Controls.Add(gridCard);
-        page.Controls.Add(actionBar);
-        page.Controls.Add(topCard);
+        split.Panel1.Controls.Add(topSection);
+        split.Panel2.Controls.Add(gridCard);
+
+        page.Controls.Add(split);
         return page;
     }
 
@@ -862,11 +966,22 @@ public sealed class MainForm : Form
 
     private Panel BuildCustomSqlPage()
     {
-        var page = new Panel { BackColor = UiTheme.PageBg };
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
+
+        var split = new SplitContainer
+        {
+            Size = new Size(1060, 740),
+            Dock = DockStyle.Fill,
+            Orientation = Orientation.Horizontal,
+            SplitterDistance = 195,
+            SplitterWidth = 12,
+            BackColor = Color.Transparent,
+            Panel1MinSize = 155,
+            Panel2MinSize = 300
+        };
 
         var editorCard = UiTheme.CreateCard(new Padding(14));
-        editorCard.Dock = DockStyle.Top;
-        editorCard.Height = 230;
+        editorCard.Dock = DockStyle.Fill;
 
         var editorWrap = new Panel
         {
@@ -887,9 +1002,9 @@ public sealed class MainForm : Form
         var bar = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 44,
-            Padding = new Padding(0, 10, 0, 0),
-            WrapContents = false
+            AutoSize = true,
+            WrapContents = true,
+            Padding = new Padding(0, 10, 0, 0)
         };
         var btnExec = UiTheme.CreateButton("▶ Выполнить SQL", UiTheme.SuccessBtn, 145, 32);
         var btnSaveToRepo = UiTheme.CreateButton("Сохранить в запросы", UiTheme.PrimaryBtn, 168, 32);
@@ -917,17 +1032,16 @@ public sealed class MainForm : Form
         editorCard.Controls.Add(editorWrap);
         editorCard.Controls.Add(bar);
 
-        var spacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = UiTheme.PageBg };
-
-        var gridCard = UiTheme.CreateCard(new Padding(1));
+        var gridCard = UiTheme.CreateCard(new Padding(2));
         gridCard.Dock = DockStyle.Fill;
         UiTheme.StyleGrid(_gridCustomResult);
         _gridCustomResult.Dock = DockStyle.Fill;
         gridCard.Controls.Add(_gridCustomResult);
 
-        page.Controls.Add(gridCard);
-        page.Controls.Add(spacer);
-        page.Controls.Add(editorCard);
+        split.Panel1.Controls.Add(editorCard);
+        split.Panel2.Controls.Add(gridCard);
+
+        page.Controls.Add(split);
         return page;
     }
 
@@ -935,19 +1049,20 @@ public sealed class MainForm : Form
 
     private Panel BuildBackupPage()
     {
-        var page = new Panel { BackColor = UiTheme.PageBg };
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
 
         var topCols = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 1
+            RowCount = 1,
+            BackColor = Color.Transparent
         };
         topCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         topCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
         // Left Card: pg_dump / pg_restore
-        var pgWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 12) };
+        var pgWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 12), BackColor = Color.Transparent };
         var pgCard = UiTheme.CreateCard(new Padding(16));
         pgCard.Dock = DockStyle.Fill;
 
@@ -958,7 +1073,7 @@ public sealed class MainForm : Form
             RowCount = 6
         };
         pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
@@ -971,7 +1086,7 @@ public sealed class MainForm : Form
             Font = UiTheme.SectionTitleFont
         }, 0, 0);
 
-        var pgCreateRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(0, 4, 0, 0) };
+        var pgCreateRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 4, 0, 0) };
         var btnPgBackup = UiTheme.CreateButton("Создать .backup", UiTheme.SuccessBtn, 165, 34);
         var btnPgSqlBackup = UiTheme.CreateSecondaryButton("Создать .sql дамп", 160, 34);
         btnPgBackup.Click += async (_, _) => await CreatePgDumpAsync(plainSql: false);
@@ -1013,7 +1128,7 @@ public sealed class MainForm : Form
         {
             Text = "Таблица (можно ввести имя удалённой):",
             Dock = DockStyle.Left,
-            Width = 250,
+            Width = 248,
             TextAlign = ContentAlignment.MiddleLeft
         });
         _cmbPgRestoreTable.Dock = DockStyle.Fill;
@@ -1022,7 +1137,7 @@ public sealed class MainForm : Form
         pgTableRow.Controls.SetChildIndex(_cmbPgRestoreTable, 0);
         pgLayout.Controls.Add(pgTableRow, 0, 4);
 
-        var pgRestoreRow = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(0, 10, 0, 0) };
+        var pgRestoreRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 10, 0, 0) };
         var btnRestoreFullPg = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 175, 34);
         var btnRestoreTablePg = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 175, 34);
         var btnRestoreRowsPg = UiTheme.CreateSecondaryButton("Только строки (-a)", 155, 34);
@@ -1038,7 +1153,7 @@ public sealed class MainForm : Form
         pgWrap.Controls.Add(pgCard);
 
         // Right Card: Built-in JSON Snapshot
-        var snapWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 12) };
+        var snapWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 12), BackColor = Color.Transparent };
         var snapCard = UiTheme.CreateCard(new Padding(16));
         snapCard.Dock = DockStyle.Fill;
 
@@ -1070,7 +1185,7 @@ public sealed class MainForm : Form
         _gridSnapshotTables.Columns.Add("Cols", "Полей");
         _gridSnapshotTables.Columns.Add("Rows", "Строк");
 
-        var snapActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(0, 10, 0, 0), WrapContents = false };
+        var snapActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 10, 0, 0) };
         var btnSnapRestoreTable = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 165, 34);
         var btnSnapRestoreRows = UiTheme.CreateButton("Выбрать строки...", UiTheme.SuccessBtn, 150, 34);
         var btnSnapRestoreAll = UiTheme.CreateButton("Всю БД", UiTheme.DangerBtn, 95, 34);
@@ -1630,12 +1745,14 @@ public sealed class MainForm : Form
             _lstQueries.Items.Add(q.DisplayName);
 
         if (_filteredQueries.Count > 0)
+        {
             _lstQueries.SelectedIndex = 0;
+        }
         else
         {
             _txtQueryDesc.Clear();
             _txtQuerySqlReadOnly.Clear();
-            _btnDeleteUserQuery.Visible = false;
+            UiTheme.SetButtonEnabledStyle(_btnDeleteUserQuery, false, UiTheme.DangerBtn);
         }
     }
 
@@ -1655,7 +1772,7 @@ public sealed class MainForm : Form
 
         _txtQueryDesc.Text = q.Description;
         _txtQuerySqlReadOnly.Text = q.Sql;
-        _btnDeleteUserQuery.Visible = !q.IsBuiltIn;
+        UiTheme.SetButtonEnabledStyle(_btnDeleteUserQuery, !q.IsBuiltIn, UiTheme.DangerBtn);
     }
 
     private async Task RunSelectedPrebuiltQueryAsync()

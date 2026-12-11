@@ -1,21 +1,36 @@
+using System.Drawing.Drawing2D;
 using System.Reflection;
 
 namespace DormitoryDbManager.Forms;
 
+public sealed class DoubleBufferedPanel : Panel
+{
+    public DoubleBufferedPanel()
+    {
+        DoubleBuffered = true;
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.UserPaint |
+            ControlStyles.OptimizedDoubleBuffer |
+            ControlStyles.ResizeRedraw,
+            true);
+    }
+}
+
 public static class UiTheme
 {
-    // Modern SaaS Web Palette (Tailwind Slate / Indigo / Emerald / Rose)
+    // Modern Web SaaS Palette
     public static readonly Color SidebarBg = Color.FromArgb(15, 23, 42);        // #0F172A
     public static readonly Color SidebarHover = Color.FromArgb(30, 41, 59);     // #1E293B
-    public static readonly Color SidebarCard = Color.FromArgb(30, 41, 59);      // #1E293B
+    public static readonly Color SidebarCard = Color.FromArgb(26, 36, 54);      // #1A2436
     public static readonly Color SidebarText = Color.FromArgb(203, 213, 225);   // #CBD5E1
     public static readonly Color SidebarMuted = Color.FromArgb(148, 163, 184);  // #94A3B8
     public static readonly Color AccentBlue = Color.FromArgb(59, 130, 246);     // #3B82F6
 
-    public static readonly Color HeaderBg = Color.FromArgb(15, 23, 42);         // #0F172A
+    public static readonly Color HeaderBg = Color.FromArgb(15, 23, 42);
     public static readonly Color PageBg = Color.FromArgb(241, 245, 249);        // #F1F5F9
     public static readonly Color CardBg = Color.White;
-    public static readonly Color BorderColor = Color.FromArgb(226, 232, 240);   // #E2E8F0
+    public static readonly Color BorderColor = Color.FromArgb(221, 229, 240);   // #DDE5F0
 
     public static readonly Color PrimaryBtn = Color.FromArgb(37, 99, 235);      // #2563EB
     public static readonly Color PrimaryHover = Color.FromArgb(29, 78, 216);    // #1D4ED8
@@ -27,9 +42,10 @@ public static class UiTheme
     public static readonly Color NeutralHover = Color.FromArgb(71, 85, 105);    // #475569
     public static readonly Color SoftBtnBg = Color.FromArgb(241, 245, 249);     // #F1F5F9
     public static readonly Color SoftBtnHover = Color.FromArgb(226, 232, 240);  // #E2E8F0
+    public static readonly Color DisabledBtnBg = Color.FromArgb(203, 213, 225); // #CBD5E1
 
-    public static readonly Color TextMain = Color.FromArgb(15, 23, 42);         // #0F172A
-    public static readonly Color TextMuted = Color.FromArgb(100, 116, 139);     // #64748B
+    public static readonly Color TextMain = Color.FromArgb(15, 23, 42);
+    public static readonly Color TextMuted = Color.FromArgb(100, 116, 139);
 
     public static Font BaseFont => new("Segoe UI", 9.5f, FontStyle.Regular);
     public static Font BoldFont => new("Segoe UI", 9.5f, FontStyle.Bold);
@@ -38,14 +54,26 @@ public static class UiTheme
     public static Font SectionTitleFont => new("Segoe UI", 10.5f, FontStyle.Bold);
     public static Font MonoFont => new("Consolas", 9.5f, FontStyle.Regular);
 
+    public static Image? LoadAssetImage(string fileName)
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", fileName);
+            if (!File.Exists(path))
+                return null;
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var temp = Image.FromStream(fs);
+            return new Bitmap(temp);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static Button CreateButton(string text, Color backColor, int width = 140, int height = 34)
     {
-        var hoverColor = ControlPaint.Dark(backColor, 0.08f);
-        if (backColor == PrimaryBtn) hoverColor = PrimaryHover;
-        else if (backColor == SuccessBtn) hoverColor = SuccessHover;
-        else if (backColor == DangerBtn) hoverColor = DangerHover;
-        else if (backColor == NeutralBtn) hoverColor = NeutralHover;
-
+        var hoverColor = GetHoverColor(backColor);
         var btn = new Button
         {
             Text = text,
@@ -56,12 +84,13 @@ public static class UiTheme
             Width = width,
             Height = height,
             Cursor = Cursors.Hand,
-            Margin = new Padding(0, 0, 8, 0),
+            Margin = new Padding(0, 0, 8, 4),
             UseVisualStyleBackColor = false
         };
         btn.FlatAppearance.BorderSize = 0;
         btn.FlatAppearance.MouseOverBackColor = hoverColor;
         btn.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(hoverColor, 0.08f);
+        ApplyRoundedRegion(btn, 8);
         return btn;
     }
 
@@ -77,28 +106,102 @@ public static class UiTheme
             Width = width,
             Height = height,
             Cursor = Cursors.Hand,
-            Margin = new Padding(0, 0, 8, 0),
+            Margin = new Padding(0, 0, 8, 4),
             UseVisualStyleBackColor = false
         };
         btn.FlatAppearance.BorderSize = 1;
         btn.FlatAppearance.BorderColor = BorderColor;
         btn.FlatAppearance.MouseOverBackColor = SoftBtnHover;
+        ApplyRoundedRegion(btn, 8);
         return btn;
     }
 
-    public static Panel CreateCard(Padding? padding = null)
+    public static void SetButtonEnabledStyle(Button btn, bool enabled, Color activeBackColor)
     {
-        var panel = new Panel
+        btn.Enabled = enabled;
+        if (enabled)
+        {
+            btn.BackColor = activeBackColor;
+            btn.ForeColor = Color.White;
+            btn.FlatAppearance.MouseOverBackColor = GetHoverColor(activeBackColor);
+            btn.Cursor = Cursors.Hand;
+        }
+        else
+        {
+            btn.BackColor = DisabledBtnBg;
+            btn.ForeColor = Color.FromArgb(100, 116, 139);
+            btn.FlatAppearance.MouseOverBackColor = DisabledBtnBg;
+            btn.Cursor = Cursors.Default;
+        }
+    }
+
+    public static Panel CreateCard(Padding? padding = null, int cornerRadius = 10)
+    {
+        var panel = new DoubleBufferedPanel
         {
             BackColor = CardBg,
             Padding = padding ?? new Padding(14)
         };
         panel.Paint += (_, e) =>
         {
+            if (panel.Width < 6 || panel.Height < 6)
+                return;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
+            using var path = CreateRoundedRectPath(rect, cornerRadius);
             using var pen = new Pen(BorderColor, 1);
-            e.Graphics.DrawRectangle(pen, 0, 0, panel.Width - 1, panel.Height - 1);
+            e.Graphics.DrawPath(pen, path);
+        };
+        panel.SizeChanged += (_, _) =>
+        {
+            if (panel.Width >= 6 && panel.Height >= 6)
+            {
+                using var path = CreateRoundedRectPath(new Rectangle(0, 0, panel.Width, panel.Height), cornerRadius);
+                panel.Region = new Region(path);
+            }
         };
         return panel;
+    }
+
+    public static void ApplyRoundedRegion(Control control, int radius)
+    {
+        void UpdateRegion()
+        {
+            if (control.Width < 4 || control.Height < 4)
+                return;
+            using var path = CreateRoundedRectPath(new Rectangle(0, 0, control.Width, control.Height), radius);
+            control.Region = new Region(path);
+        }
+
+        UpdateRegion();
+        control.SizeChanged += (_, _) => UpdateRegion();
+    }
+
+    public static GraphicsPath CreateRoundedRectPath(Rectangle bounds, int radius)
+    {
+        int d = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+        var path = new GraphicsPath();
+        if (d <= 0)
+        {
+            path.AddRectangle(bounds);
+            return path;
+        }
+
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    private static Color GetHoverColor(Color backColor)
+    {
+        if (backColor == PrimaryBtn) return PrimaryHover;
+        if (backColor == SuccessBtn) return SuccessHover;
+        if (backColor == DangerBtn) return DangerHover;
+        if (backColor == NeutralBtn) return NeutralHover;
+        return ControlPaint.Dark(backColor, 0.08f);
     }
 
     public static void StyleGrid(DataGridView grid)
@@ -127,17 +230,17 @@ public static class UiTheme
         grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(219, 234, 254);
         grid.DefaultCellStyle.SelectionForeColor = TextMain;
         grid.DefaultCellStyle.Font = BaseFont;
-        grid.DefaultCellStyle.Padding = new Padding(8, 4, 8, 4);
+        grid.DefaultCellStyle.Padding = new Padding(10, 4, 10, 4);
 
-        grid.RowTemplate.Height = 34;
-        grid.ColumnHeadersHeight = 38;
+        grid.RowTemplate.Height = 36;
+        grid.ColumnHeadersHeight = 40;
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252);
-        grid.ColumnHeadersDefaultCellStyle.ForeColor = TextMuted;
+        grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(241, 245, 249);
+        grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(51, 65, 85);
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-        grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+        grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(10, 0, 10, 0);
         grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(248, 250, 252);
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(241, 245, 249);
 
         grid.DataError += (_, e) => { e.ThrowException = false; };
     }
@@ -159,7 +262,7 @@ public static class UiTheme
         var widths = new int[grid.Columns.Count];
         for (int i = 0; i < grid.Columns.Count; i++)
         {
-            int w = Math.Clamp(grid.Columns[i].Width + 16, 95, 360);
+            int w = Math.Clamp(grid.Columns[i].Width + 18, 95, 360);
             widths[i] = w;
             grid.Columns[i].MinimumWidth = 80;
             grid.Columns[i].Width = w;

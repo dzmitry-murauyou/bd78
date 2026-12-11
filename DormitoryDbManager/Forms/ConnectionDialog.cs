@@ -1,3 +1,4 @@
+using System.Drawing.Drawing2D;
 using DormitoryDbManager.Models;
 using DormitoryDbManager.Services;
 
@@ -26,8 +27,8 @@ public sealed class ConnectionDialog : Form
         ResultSettings = initialSettings.Clone();
 
         Text = "Подключение к PostgreSQL";
-        Size = new Size(560, 520);
-        MinimumSize = new Size(520, 490);
+        Size = new Size(580, 565);
+        MinimumSize = new Size(540, 530);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -35,37 +36,62 @@ public sealed class ConnectionDialog : Form
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
 
-        var header = new Panel
+        var header = new DoubleBufferedPanel
         {
             Dock = DockStyle.Top,
-            Height = 68,
+            Height = 112,
             BackColor = UiTheme.SidebarBg,
-            Padding = new Padding(20, 12, 20, 12)
+            Padding = new Padding(22, 24, 22, 18)
         };
+        var heroImg = UiTheme.LoadAssetImage("hero_banner.png");
+        if (heroImg is not null)
+        {
+            header.BackgroundImage = heroImg;
+            header.BackgroundImageLayout = ImageLayout.Stretch;
+        }
+        header.Paint += (_, e) =>
+        {
+            using var brush = new LinearGradientBrush(
+                new Rectangle(0, 0, Math.Max(1, header.Width), Math.Max(1, header.Height)),
+                Color.FromArgb(225, 15, 23, 42),
+                Color.FromArgb(80, 15, 23, 42),
+                LinearGradientMode.Horizontal);
+            e.Graphics.FillRectangle(brush, header.ClientRectangle);
+        };
+
         header.Controls.Add(new Label
         {
-            Text = "Подключение к базе данных",
-            ForeColor = Color.White,
-            Font = UiTheme.PageTitleFont,
+            Text = "Введите параметры подключения к вашей базе данных PostgreSQL",
+            ForeColor = Color.FromArgb(226, 232, 240),
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
             Dock = DockStyle.Top,
             Height = 24
         });
         header.Controls.Add(new Label
         {
-            Text = "Введите параметры вашего сервера PostgreSQL",
-            ForeColor = UiTheme.SidebarMuted,
-            Font = UiTheme.SmallFont,
-            Dock = DockStyle.Bottom,
-            Height = 16
+            Text = "АИС «Общежитие»",
+            ForeColor = Color.White,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 16f, FontStyle.Bold),
+            Dock = DockStyle.Top,
+            Height = 34
         });
 
-        var bodyWrap = new Panel
+        var bodyWrap = new DoubleBufferedPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(16)
+            Padding = new Padding(16),
+            BackColor = UiTheme.PageBg
         };
+        var bgImg = UiTheme.LoadAssetImage("app_bg.png");
+        if (bgImg is not null)
+        {
+            bodyWrap.BackgroundImage = bgImg;
+            bodyWrap.BackgroundImageLayout = ImageLayout.Stretch;
+        }
 
-        var card = UiTheme.CreateCard(new Padding(16, 12, 16, 10));
+        var card = UiTheme.CreateCard(new Padding(18, 14, 18, 10));
         card.Dock = DockStyle.Fill;
 
         var table = new TableLayoutPanel
@@ -146,13 +172,13 @@ public sealed class ConnectionDialog : Form
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 56,
+            Height = 58,
             FlowDirection = FlowDirection.RightToLeft,
             Padding = new Padding(16, 10, 16, 10),
             BackColor = Color.White
         };
 
-        _btnConnect = UiTheme.CreateButton("Подключиться", UiTheme.SuccessBtn, 140, 36);
+        _btnConnect = UiTheme.CreateButton("Подключиться", UiTheme.SuccessBtn, 145, 36);
         _btnTest = UiTheme.CreateSecondaryButton("Проверить связь", 145, 36);
         _btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
 
