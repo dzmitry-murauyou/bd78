@@ -1,0 +1,7 @@
+.vs/
+bin/
+obj/
+backups/
+*.user
+*.suo
+connection_settings.json

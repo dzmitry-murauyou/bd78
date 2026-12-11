@@ -1,0 +1,218 @@
+[
+  {
+    "Id": "lr5_01",
+    "Category": "Лабораторная работа №5",
+    "Number": 1,
+    "Title": "Список всех студентов (ФИО и студенческий билет)",
+    "Description": "Вывести список всех студентов с указанием их ФИО и номера студенческого билета. Отсортировать по ФИО в алфавитном порядке.",
+    "Sql": "SELECT fio, student_book\nFROM dormitory.students\nORDER BY fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_02",
+    "Category": "Лабораторная работа №5",
+    "Number": 2,
+    "Title": "Студенты, рождённые после 1 января 2003 года",
+    "Description": "Вывести информацию о студентах, которые родились после 1 января 2003 года.",
+    "Sql": "SELECT fio, birth_date, phone_number\nFROM dormitory.students\nWHERE birth_date > '2003-01-01'\nORDER BY birth_date ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_03",
+    "Category": "Лабораторная работа №5",
+    "Number": 3,
+    "Title": "Жилые помещения на 2–3 этажах вместимостью > 1",
+    "Description": "Вывести список жилых помещений, которые находятся на 2-м или 3-м этаже и имеют вместимость более 1 человека.",
+    "Sql": "SELECT room_number, floor, living_capacity\nFROM dormitory.housing\nWHERE floor IN (2, 3) AND living_capacity > 1\nORDER BY floor ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_04",
+    "Category": "Лабораторная работа №5",
+    "Number": 4,
+    "Title": "Неактивные договоры (расторгнуты или завершены)",
+    "Description": "Вывести список договоров, которые не являются активными (то есть расторгнуты или завершены).",
+    "Sql": "SELECT contract_number, status, check_in_date\nFROM dormitory.contract\nWHERE NOT status = 'Активен'\nORDER BY contract_number ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_05",
+    "Category": "Лабораторная работа №5",
+    "Number": 5,
+    "Title": "ФИО студентов в верхнем регистре и длина ФИО",
+    "Description": "Вывести ФИО студентов в верхнем регистре и посчитать количество символов в их ФИО.",
+    "Sql": "SELECT id,\n       UPPER(fio) AS fio_upper,\n       LENGTH(fio) AS name_length\nFROM dormitory.students\nORDER BY name_length DESC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_06",
+    "Category": "Лабораторная работа №5",
+    "Number": 6,
+    "Title": "Суммы платежей с округлением до целого числа",
+    "Description": "Вывести сумму платежей и округлить её до целого числа для наглядности.",
+    "Sql": "SELECT id,\n       amount,\n       ROUND(amount, 0) AS rounded_amount,\n       payment_date\nFROM dormitory.payment\nORDER BY amount DESC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_07",
+    "Category": "Лабораторная работа №5",
+    "Number": 7,
+    "Title": "Студенты с отчеством на «ич»",
+    "Description": "Вывести список студентов, чьё отчество заканчивается на «ич».",
+    "Sql": "SELECT fio, student_book\nFROM dormitory.students\nWHERE fio LIKE '%ич'\nORDER BY fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_08",
+    "Category": "Лабораторная работа №5",
+    "Number": 8,
+    "Title": "Студенты и номера их комнат по договорам",
+    "Description": "Вывести список студентов и номера их комнат, согласно заключённым договорам.",
+    "Sql": "SELECT s.fio, h.room_number, c.contract_number\nFROM dormitory.students s\nINNER JOIN dormitory.contract c ON s.id = c.student_id\nINNER JOIN dormitory.housing h ON c.housing_id = h.id\nORDER BY s.fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_09",
+    "Category": "Лабораторная работа №5",
+    "Number": 9,
+    "Title": "Заявки на ремонт со статусом «Новая»",
+    "Description": "Вывести список заявок на ремонт с указанием ФИО студента и типа заявки, но только для заявок со статусом «Новая».",
+    "Sql": "SELECT r.description, r.status, s.fio, rt.name AS request_type\nFROM dormitory.request r\nINNER JOIN dormitory.students s ON r.student_id = s.id\nINNER JOIN dormitory.request_type rt ON r.request_type_id = rt.id\nWHERE r.status = 'Новая';",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_10",
+    "Category": "Лабораторная работа №5",
+    "Number": 10,
+    "Title": "Все студенты и их дежурства (LEFT JOIN)",
+    "Description": "Вывести список всех студентов и их дежурства (если есть). Студенты без дежурств также должны быть в списке.",
+    "Sql": "SELECT s.fio, d.duty_date, d.shift\nFROM dormitory.students s\nLEFT JOIN dormitory.duty d ON s.id = d.student_id\nORDER BY s.fio ASC, d.duty_date ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_11",
+    "Category": "Лабораторная работа №5",
+    "Number": 11,
+    "Title": "Все типы заявок и относящиеся к ним заявки (RIGHT JOIN)",
+    "Description": "Вывести список всех типов заявок и описание заявок, которые к ним относятся. Если по какому-то типу заявок нет, он всё равно должен быть в списке.",
+    "Sql": "SELECT rt.name AS request_type, r.description, r.status\nFROM dormitory.request r\nRIGHT JOIN dormitory.request_type rt ON r.request_type_id = rt.id\nORDER BY rt.name ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr5_12",
+    "Category": "Лабораторная работа №5",
+    "Number": 12,
+    "Title": "Работы по ОПТ и участвующие студенты",
+    "Description": "Вывести список работ по ОПТ с указанием ФИО студентов, которые в них участвуют. Отсортировать по названию работы и ФИО студента.",
+    "Sql": "SELECT o.work_name, o.hours_count, s.fio\nFROM dormitory.opp_work o\nINNER JOIN dormitory.student_opp so ON o.id = so.opp_id\nINNER JOIN dormitory.students s ON so.student_id = s.id\nORDER BY o.work_name ASC, s.fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_01",
+    "Category": "Лабораторная работа №6",
+    "Number": 1,
+    "Title": "Общая статистика по платежам",
+    "Description": "Вывести общую статистику по платежам: общее количество платежей, общую сумму, среднюю сумму, минимальный и максимальный платёж.",
+    "Sql": "SELECT\n    COUNT(*) AS total_payments,\n    SUM(amount) AS total_amount,\n    ROUND(AVG(amount), 2) AS avg_amount,\n    MIN(amount) AS min_amount,\n    MAX(amount) AS max_amount\nFROM dormitory.payment;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_02",
+    "Category": "Лабораторная работа №6",
+    "Number": 2,
+    "Title": "Количество комнат и вместимость по этажам",
+    "Description": "Подсчитать количество комнат и общую вместимость жилых помещений на каждом этаже общежития.",
+    "Sql": "SELECT\n    floor,\n    COUNT(*) AS rooms_count,\n    SUM(living_capacity) AS total_capacity\nFROM dormitory.housing\nGROUP BY floor\nORDER BY floor ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_03",
+    "Category": "Лабораторная работа №6",
+    "Number": 3,
+    "Title": "Студенты с суммарным временем ОПТ более 5 часов",
+    "Description": "Вывести ФИО студентов и общее количество отработанных ими часов по ОПТ, оставив только тех студентов, у которых суммарно более 5 часов.",
+    "Sql": "SELECT\n    s.fio,\n    COUNT(o.id) AS works_count,\n    SUM(o.hours_count) AS total_hours\nFROM dormitory.students s\nINNER JOIN dormitory.student_opp so ON s.id = so.student_id\nINNER JOIN dormitory.opp_work o ON so.opp_id = o.id\nGROUP BY s.id, s.fio\nHAVING SUM(o.hours_count) > 5\nORDER BY total_hours DESC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_04",
+    "Category": "Лабораторная работа №6",
+    "Number": 4,
+    "Title": "Количество неновых заявок по типам (> 1 заявки)",
+    "Description": "Подсчитать количество выполненных или находящихся в работе заявок на ремонт для каждого типа заявки, выведя только те типы, по которым более 1 заявки.",
+    "Sql": "SELECT\n    rt.name AS request_type,\n    COUNT(r.id) AS requests_count\nFROM dormitory.request_type rt\nINNER JOIN dormitory.request r ON rt.id = r.request_type_id\nWHERE r.status <> 'Новая'\nGROUP BY rt.id, rt.name\nHAVING COUNT(r.id) > 1\nORDER BY requests_count DESC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_05",
+    "Category": "Лабораторная работа №6",
+    "Number": 5,
+    "Title": "Количество договоров по статусам и процентная доля",
+    "Description": "Вывести количество договоров в каждом статусе и их процентную долю от общего числа договоров в базе.",
+    "Sql": "SELECT\n    status,\n    COUNT(*) AS contracts_count,\n    (SELECT COUNT(*) FROM dormitory.contract) AS total_contracts,\n    ROUND((COUNT(*) * 100.0) / (SELECT COUNT(*) FROM dormitory.contract), 2) AS percentage\nFROM dormitory.contract\nGROUP BY status\nORDER BY contracts_count DESC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_06",
+    "Category": "Лабораторная работа №6",
+    "Number": 6,
+    "Title": "Платежи выше среднего размера по общежитию",
+    "Description": "Вывести информацию о платежах, сумма которых превышает средний размер платежа по всему общежитию.",
+    "Sql": "SELECT\n    p.id,\n    c.contract_number,\n    p.amount,\n    p.payment_date\nFROM dormitory.payment p\nINNER JOIN dormitory.contract c ON p.contract_id = c.id\nWHERE p.amount > (SELECT AVG(amount) FROM dormitory.payment)\nORDER BY p.amount DESC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_07",
+    "Category": "Лабораторная работа №6",
+    "Number": 7,
+    "Title": "Студенты с заявками высокого приоритета",
+    "Description": "Вывести ФИО и номера студенческих билетов студентов, которые подавали заявки на ремонт по типам с высоким уровнем приоритета.",
+    "Sql": "SELECT fio, student_book\nFROM dormitory.students\nWHERE id IN (\n    SELECT r.student_id\n    FROM dormitory.request r\n    INNER JOIN dormitory.request_type rt ON r.request_type_id = rt.id\n    WHERE rt.priority_level = 'Высокий'\n)\nORDER BY fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_08",
+    "Category": "Лабораторная работа №6",
+    "Number": 8,
+    "Title": "Комнаты с вместимостью >= любой комнаты 1-го этажа",
+    "Description": "Найти жилые помещения, вместимость которых не меньше, чем вместимость любой комнаты на 1-м этаже.",
+    "Sql": "SELECT room_number, room_type, floor, living_capacity\nFROM dormitory.housing\nWHERE living_capacity >= ALL (\n    SELECT living_capacity\n    FROM dormitory.housing\n    WHERE floor = 1\n)\nORDER BY room_number ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_09",
+    "Category": "Лабораторная работа №6",
+    "Number": 9,
+    "Title": "Студенты с хотя бы одним назначенным дежурством",
+    "Description": "Вывести список студентов, у которых есть хотя бы одно назначенное дежурство.",
+    "Sql": "SELECT s.id, s.fio, s.student_book\nFROM dormitory.students s\nWHERE EXISTS (\n    SELECT 1\n    FROM dormitory.duty d\n    WHERE d.student_id = s.id\n)\nORDER BY s.fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_10",
+    "Category": "Лабораторная работа №6",
+    "Number": 10,
+    "Title": "Этажи с наибольшим количеством жилых комнат",
+    "Description": "Определить этаж (или этажи) общежития с наибольшим количеством жилых комнат.",
+    "Sql": "SELECT floor, COUNT(*) AS rooms_count\nFROM dormitory.housing\nGROUP BY floor\nHAVING COUNT(*) = (\n    SELECT MAX(floor_rooms)\n    FROM (\n        SELECT COUNT(*) AS floor_rooms\n        FROM dormitory.housing\n        GROUP BY floor\n    ) AS counts_subquery\n);",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_11",
+    "Category": "Лабораторная работа №6",
+    "Number": 11,
+    "Title": "Студенты, не участвовавшие в работах по ОПТ (EXCEPT)",
+    "Description": "Вывести список всех студентов (ID и ФИО), которые ни разу не участвовали в работах по ОПТ.",
+    "Sql": "SELECT id, fio\nFROM dormitory.students\nEXCEPT\nSELECT s.id, s.fio\nFROM dormitory.students s\nINNER JOIN dormitory.student_opp so ON s.id = so.student_id\nORDER BY fio ASC;",
+    "IsBuiltIn": true
+  },
+  {
+    "Id": "lr6_12",
+    "Category": "Лабораторная работа №6",
+    "Number": 12,
+    "Title": "Единый отчёт по активным договорам и платежам (WITH)",
+    "Description": "Используя конструкцию WITH, вывести единый отчёт со списком студентов, имеющих действующий договор, а также итоговыми строками по общему количеству таких студентов и средней сумме оплаченных счетов.",
+    "Sql": "WITH active_students AS (\n    SELECT s.fio AS info, c.contract_number AS value\n    FROM dormitory.students s\n    INNER JOIN dormitory.contract c ON s.id = c.student_id\n    WHERE c.status = 'Активен'\n),\nstats AS (\n    SELECT 'ВСЕГО АКТИВНЫХ ДОГОВОРОВ:' AS info, CAST(COUNT(*) AS VARCHAR) AS value\n    FROM active_students\n    UNION ALL\n    SELECT 'СРЕДНЯЯ СУММА ОПЛАЧЕННОГО СЧЕТА:' AS info, CAST(ROUND(AVG(amount), 2) AS VARCHAR) AS value\n    FROM dormitory.payment\n    WHERE status = 'Оплачен'\n)\nSELECT info, value FROM active_students\nUNION ALL\nSELECT info, value FROM stats;",
+    "IsBuiltIn": true
+  }
+]
