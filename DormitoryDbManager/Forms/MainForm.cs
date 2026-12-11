@@ -13,9 +13,12 @@ public sealed class MainForm : Form
     private readonly BackupService _backupService = new();
 
     // Shell navigation & header
+    private static readonly Font NavNormalFont = new("Segoe UI", 10f, FontStyle.Regular);
+    private static readonly Font NavActiveFont = new("Segoe UI", 10f, FontStyle.Bold);
     private readonly List<Button> _navButtons = new();
     private readonly List<Panel> _navIndicators = new();
     private readonly List<Panel> _pages = new();
+    private ScaledBackgroundPanel _pageHost = null!;
     private readonly Label _lblPageTitle = new();
     private readonly Label _lblStatusBadge = new();
     private readonly Label _lblConnStatusDot = new();
@@ -37,6 +40,11 @@ public sealed class MainForm : Form
     private readonly CheckBox _chkDropTableCascade = new();
     private readonly CheckBox _chkDropColCascade = new();
     private List<ColumnMetadata> _selectedStructColumns = new();
+
+    // Page 3: Interactive ER Diagram
+    private readonly ErDiagramControl _erDiagram = new();
+    private readonly Label _lblErZoom = new();
+    private bool _erDiagramDirty = true;
 
     // Page 3: Prebuilt Lab 5 & Lab 6 Queries
     private readonly ComboBox _cmbQueryCategory = new();
@@ -78,7 +86,7 @@ public sealed class MainForm : Form
 
     private bool _suppressSchemaChange;
     private bool _isConnected;
-    private int _activePageIndex;
+    private int _activePageIndex = -1;
 
     public MainForm(ConnectionSettings initialSettings)
     {
@@ -91,8 +99,11 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
+        DoubleBuffered = true;
 
+        SuspendLayout();
         BuildWebShell();
+        ResumeLayout(false);
         LoadQueriesList();
         SelectPage(0);
 
@@ -228,6 +239,7 @@ public sealed class MainForm : Form
         {
             "Данные таблиц",
             "Структура БД",
+            "ER-диаграмма",
             "Запросы ЛР №5 и №6",
             "Конструктор запросов",
             "SQL-редактор",
@@ -328,22 +340,17 @@ public sealed class MainForm : Form
         topBar.Controls.Add(_lblPageTitle);
         topBar.Controls.Add(_lblStatusBadge);
 
-        // Page host container with subtle web mesh background image
-        var pageHost = new DoubleBufferedPanel
+        // Page host container with pre-scaled cached background wallpaper (fast DrawImageUnscaled)
+        _pageHost = new ScaledBackgroundPanel(UiTheme.LoadAssetImage("app_bg.png"))
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(18),
             BackColor = UiTheme.PageBg
         };
-        var bgImg = UiTheme.LoadAssetImage("app_bg.png");
-        if (bgImg is not null)
-        {
-            pageHost.BackgroundImage = bgImg;
-            pageHost.BackgroundImageLayout = ImageLayout.Stretch;
-        }
 
         _pages.Add(BuildDataPage());
         _pages.Add(BuildStructurePage());
+        _pages.Add(BuildErDiagramPage());
         _pages.Add(BuildPrebuiltQueriesPage());
         _pages.Add(BuildQueryBuilderPage());
         _pages.Add(BuildCustomSqlPage());
@@ -354,10 +361,10 @@ public sealed class MainForm : Form
             p.Dock = DockStyle.Fill;
             p.BackColor = Color.Transparent;
             p.Visible = false;
-            pageHost.Controls.Add(p);
+            _pageHost.Controls.Add(p);
         }
 
-        mainShell.Controls.Add(pageHost);
+        mainShell.Controls.Add(_pageHost);
         mainShell.Controls.Add(topBar);
 
         Controls.Add(mainShell);
@@ -366,14 +373,14 @@ public sealed class MainForm : Form
 
     private void SelectPage(int index)
     {
-        if (index < 0 || index >= _pages.Count)
+        if (index < 0 || index >= _pages.Count || index == _activePageIndex)
             return;
 
-        _activePageIndex = index;
         var titles = new[]
         {
             "Данные таблиц",
             "Структура базы данных",
+            "Интерактивная ER-диаграмма схемы",
             "Запросы лабораторных работ №5 и №6",
             "Визуальный конструктор запросов",
             "SQL-редактор и транзакции",
@@ -381,29 +388,35 @@ public sealed class MainForm : Form
         };
         _lblPageTitle.Text = titles[index];
 
-        for (int i = 0; i < _pages.Count; i++)
+        _pageHost.SuspendLayout();
+        try
         {
-            bool active = i == index;
-            _pages[i].Visible = active;
-            _navButtons[i].BackColor = active ? UiTheme.SidebarHover : UiTheme.SidebarBg;
-            _navButtons[i].ForeColor = active ? Color.White : UiTheme.SidebarText;
-            _navButtons[i].Font = new Font("Segoe UI", 10f, active ? FontStyle.Bold : FontStyle.Regular);
-            _navIndicators[i].BackColor = active ? UiTheme.AccentBlue : UiTheme.SidebarBg;
+            if (_activePageIndex >= 0 && _activePageIndex < _pages.Count)
+            {
+                _pages[_activePageIndex].Visible = false;
+                _navButtons[_activePageIndex].BackColor = UiTheme.SidebarBg;
+                _navButtons[_activePageIndex].ForeColor = UiTheme.SidebarText;
+                _navButtons[_activePageIndex].Font = NavNormalFont;
+                _navIndicators[_activePageIndex].BackColor = UiTheme.SidebarBg;
+            }
+
+            _activePageIndex = index;
+            _pages[index].Visible = true;
+            _pages[index].BringToFront();
+
+            _navButtons[index].BackColor = UiTheme.SidebarHover;
+            _navButtons[index].ForeColor = Color.White;
+            _navButtons[index].Font = NavActiveFont;
+            _navIndicators[index].BackColor = UiTheme.AccentBlue;
+        }
+        finally
+        {
+            _pageHost.ResumeLayout(false);
         }
 
-        RefreshVisibleGridLayout();
-    }
-
-    private void RefreshVisibleGridLayout()
-    {
-        switch (_activePageIndex)
+        if (index == 2 && _erDiagramDirty && _isConnected)
         {
-            case 0: UiTheme.AutoFitGrid(_gridData); break;
-            case 1: UiTheme.AutoFitGrid(_gridStructCols); break;
-            case 2: UiTheme.AutoFitGrid(_gridQueryResult); break;
-            case 3: UiTheme.AutoFitGrid(_gridBuilderResult); break;
-            case 4: UiTheme.AutoFitGrid(_gridCustomResult); break;
-            case 5: UiTheme.AutoFitGrid(_gridSnapshotTables); break;
+            _ = LoadErDiagramAsync();
         }
     }
 
@@ -486,11 +499,14 @@ public sealed class MainForm : Form
             Padding = new Padding(0, 10, 0, 6),
             BackColor = Color.Transparent
         };
+        UiTheme.EnableDoubleBuffering(actionBar);
         actionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         actionBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
 
         var leftActions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
         var rightActions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent };
+        UiTheme.EnableDoubleBuffering(leftActions);
+        UiTheme.EnableDoubleBuffering(rightActions);
 
         var btnAddRow = UiTheme.CreateButton("+ Добавить", UiTheme.SuccessBtn, 122, 34);
         var btnEditRow = UiTheme.CreateButton("Изменить", UiTheme.PrimaryBtn, 112, 34);
@@ -552,6 +568,7 @@ public sealed class MainForm : Form
             Panel1MinSize = 240,
             Panel2MinSize = 420
         };
+        UiTheme.EnableDoubleBuffering(split);
 
         // Left Card: Tables
         var leftCard = UiTheme.CreateCard(new Padding(14));
@@ -676,6 +693,83 @@ public sealed class MainForm : Form
         return page;
     }
 
+    // ==================== PAGE 2B: INTERACTIVE ER DIAGRAM ====================
+
+    private Panel BuildErDiagramPage()
+    {
+        var page = new DoubleBufferedPanel { BackColor = Color.Transparent };
+
+        var toolbarCard = UiTheme.CreateCard(new Padding(14, 10, 14, 10));
+        toolbarCard.Dock = DockStyle.Top;
+        toolbarCard.Height = 56;
+
+        var bar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            BackColor = Color.White
+        };
+
+        var btnRefreshEr = UiTheme.CreateButton("↻ Обновить схему", UiTheme.PrimaryBtn, 150, 34);
+        var btnAutoLayout = UiTheme.CreateSecondaryButton("Авторасположение", 155, 34);
+        var btnResetZoom = UiTheme.CreateSecondaryButton("Масштаб 100%", 125, 34);
+        var btnExportPng = UiTheme.CreateButton("Сохранить в PNG", UiTheme.SuccessBtn, 145, 34);
+
+        _lblErZoom.Text = "100%";
+        _lblErZoom.AutoSize = true;
+        _lblErZoom.Font = UiTheme.BoldFont;
+        _lblErZoom.ForeColor = UiTheme.PrimaryBtn;
+        _lblErZoom.Margin = new Padding(6, 8, 12, 0);
+
+        var lblHint = new Label
+        {
+            Text = "Перетаскивайте таблицы • Колёсико — масштаб • Двойной клик — открыть данные",
+            AutoSize = true,
+            Font = UiTheme.SmallFont,
+            ForeColor = UiTheme.TextMuted,
+            Margin = new Padding(4, 9, 0, 0)
+        };
+
+        btnRefreshEr.Click += async (_, _) => await LoadErDiagramAsync();
+        btnAutoLayout.Click += (_, _) => _erDiagram.AutoLayout();
+        btnResetZoom.Click += (_, _) => _erDiagram.ResetView();
+        btnExportPng.Click += (_, _) => ExportErDiagramPng();
+
+        _erDiagram.ZoomChanged += zoom =>
+        {
+            _lblErZoom.Text = $"{zoom * 100f:F0}%";
+        };
+        _erDiagram.TableDoubleClicked += tableName =>
+        {
+            int idx = _cmbDataTable.FindStringExact(tableName);
+            if (idx >= 0)
+            {
+                _cmbDataTable.SelectedIndex = idx;
+                SelectPage(0);
+            }
+        };
+
+        bar.Controls.Add(btnRefreshEr);
+        bar.Controls.Add(btnAutoLayout);
+        bar.Controls.Add(btnResetZoom);
+        bar.Controls.Add(btnExportPng);
+        bar.Controls.Add(_lblErZoom);
+        bar.Controls.Add(lblHint);
+        toolbarCard.Controls.Add(bar);
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Color.Transparent };
+
+        var canvasCard = UiTheme.CreateCard(new Padding(2));
+        canvasCard.Dock = DockStyle.Fill;
+        _erDiagram.Dock = DockStyle.Fill;
+        canvasCard.Controls.Add(_erDiagram);
+
+        page.Controls.Add(canvasCard);
+        page.Controls.Add(spacer);
+        page.Controls.Add(toolbarCard);
+        return page;
+    }
+
     // ==================== PAGE 3: PREBUILT LAB 5 & LAB 6 QUERIES ====================
 
     private Panel BuildPrebuiltQueriesPage()
@@ -692,6 +786,7 @@ public sealed class MainForm : Form
             Panel1MinSize = 280,
             Panel2MinSize = 460
         };
+        UiTheme.EnableDoubleBuffering(mainSplit);
 
         // Left Card: Category + Query list
         var leftCard = UiTheme.CreateCard(new Padding(14));
@@ -733,6 +828,7 @@ public sealed class MainForm : Form
             Panel1MinSize = 165,
             Panel2MinSize = 300
         };
+        UiTheme.EnableDoubleBuffering(rightSplit);
 
         var topCard = UiTheme.CreateCard(new Padding(14, 12, 14, 10));
         topCard.Dock = DockStyle.Fill;
@@ -822,8 +918,9 @@ public sealed class MainForm : Form
             Panel1MinSize = 230,
             Panel2MinSize = 300
         };
+        UiTheme.EnableDoubleBuffering(split);
 
-        var topSection = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        var topSection = new DoubleBufferedPanel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
 
         var topCard = UiTheme.CreateCard(new Padding(14));
         topCard.Dock = DockStyle.Fill;
@@ -978,6 +1075,7 @@ public sealed class MainForm : Form
             Panel1MinSize = 155,
             Panel2MinSize = 300
         };
+        UiTheme.EnableDoubleBuffering(split);
 
         var editorCard = UiTheme.CreateCard(new Padding(14));
         editorCard.Dock = DockStyle.Fill;
@@ -1057,11 +1155,12 @@ public sealed class MainForm : Form
             RowCount = 1,
             BackColor = Color.Transparent
         };
+        UiTheme.EnableDoubleBuffering(topCols);
         topCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         topCols.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
         // Left Card: pg_dump / pg_restore
-        var pgWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 12), BackColor = Color.Transparent };
+        var pgWrap = new DoubleBufferedPanel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 12), BackColor = Color.Transparent };
         var pgCard = UiTheme.CreateCard(new Padding(16));
         pgCard.Dock = DockStyle.Fill;
 
@@ -1131,7 +1230,7 @@ public sealed class MainForm : Form
         pgWrap.Controls.Add(pgCard);
 
         // Right Card: Built-in JSON Snapshot
-        var snapWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 12), BackColor = Color.Transparent };
+        var snapWrap = new DoubleBufferedPanel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 0, 12), BackColor = Color.Transparent };
         var snapCard = UiTheme.CreateCard(new Padding(16));
         snapCard.Dock = DockStyle.Fill;
 
@@ -1308,10 +1407,60 @@ public sealed class MainForm : Form
                 _gridStructCols.Rows.Clear();
                 SetStatus($"Схема «{_db.Settings.Schema}» пуста");
             }
+
+            _erDiagramDirty = true;
+            if (_activePageIndex == 2)
+                await LoadErDiagramAsync();
         }
         catch (Exception ex)
         {
             UiTheme.ShowError(this, "Ошибка загрузки таблиц", ex);
+        }
+    }
+
+    private async Task LoadErDiagramAsync()
+    {
+        if (!_isConnected)
+            return;
+
+        try
+        {
+            Cursor = Cursors.WaitCursor;
+            var schemaData = await _db.GetAllTablesWithColumnsAsync(_db.Settings.Schema);
+            _erDiagram.SetSchemaData(schemaData);
+            _erDiagramDirty = false;
+            SetStatus($"ER-диаграмма: {schemaData.Count} табл.");
+        }
+        catch (Exception ex)
+        {
+            UiTheme.ShowError(this, "Ошибка построения ER-диаграммы", ex);
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
+        }
+    }
+
+    private void ExportErDiagramPng()
+    {
+        using var sfd = new SaveFileDialog
+        {
+            FileName = $"er_diagram_{_db.Settings.Schema}_{DateTime.Now:yyyyMMdd_HHmmss}.png",
+            Filter = "PNG изображение (*.png)|*.png"
+        };
+        if (sfd.ShowDialog(this) != DialogResult.OK)
+            return;
+
+        try
+        {
+            _erDiagram.ExportToPng(sfd.FileName);
+            SetStatus($"Схема сохранена: {Path.GetFileName(sfd.FileName)}");
+            MessageBox.Show(this, $"ER-диаграмма сохранена в файл:\n{sfd.FileName}", "Экспорт ER-диаграммы",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            UiTheme.ShowError(this, "Ошибка экспорта ER-диаграммы", ex);
         }
     }
 
@@ -1618,6 +1767,7 @@ public sealed class MainForm : Form
         try
         {
             await _db.AddColumnAsync(_db.Settings.Schema, table, dlg.ToNewColumnDefinition());
+            _erDiagramDirty = true;
             await LoadStructColumnsAsync();
             await LoadSelectedTableDataAsync();
             SetStatus($"Добавлено поле «{dlg.ColumnName}»");
@@ -1656,6 +1806,7 @@ public sealed class MainForm : Form
 
             await LoadStructColumnsAsync();
             await LoadSelectedTableDataAsync();
+            _erDiagramDirty = true;
             SetStatus($"Обновлено поле «{col.Name}»");
         }
         catch (Exception ex)
@@ -1682,6 +1833,7 @@ public sealed class MainForm : Form
         try
         {
             await _db.DropColumnAsync(_db.Settings.Schema, table, col.Name, _chkDropColCascade.Checked);
+            _erDiagramDirty = true;
             await LoadStructColumnsAsync();
             await LoadSelectedTableDataAsync();
             SetStatus($"Удалено поле «{col.Name}»");

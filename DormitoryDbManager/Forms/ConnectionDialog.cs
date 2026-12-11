@@ -78,18 +78,12 @@ public sealed class ConnectionDialog : Form
             Height = 34
         });
 
-        var bodyWrap = new DoubleBufferedPanel
+        var bodyWrap = new ScaledBackgroundPanel(UiTheme.LoadAssetImage("app_bg.png"))
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(16),
             BackColor = UiTheme.PageBg
         };
-        var bgImg = UiTheme.LoadAssetImage("app_bg.png");
-        if (bgImg is not null)
-        {
-            bodyWrap.BackgroundImage = bgImg;
-            bodyWrap.BackgroundImageLayout = ImageLayout.Stretch;
-        }
 
         var card = UiTheme.CreateCard(new Padding(18, 14, 18, 10));
         card.Dock = DockStyle.Fill;

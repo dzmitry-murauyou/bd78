@@ -17,6 +17,67 @@ public sealed class DoubleBufferedPanel : Panel
     }
 }
 
+public sealed class ScaledBackgroundPanel : Panel
+{
+    private readonly Image? _sourceImage;
+    private Bitmap? _cachedBitmap;
+    private Size _cachedSize;
+
+    public ScaledBackgroundPanel(Image? sourceImage)
+    {
+        _sourceImage = sourceImage;
+        DoubleBuffered = true;
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.UserPaint |
+            ControlStyles.OptimizedDoubleBuffer,
+            true);
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (_cachedSize != ClientSize)
+        {
+            _cachedBitmap?.Dispose();
+            _cachedBitmap = null;
+        }
+        Invalidate();
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (_sourceImage is null || ClientSize.Width <= 0 || ClientSize.Height <= 0)
+        {
+            using var brush = new SolidBrush(BackColor);
+            e.Graphics.FillRectangle(brush, ClientRectangle);
+            return;
+        }
+
+        if (_cachedBitmap is null || _cachedSize != ClientSize)
+        {
+            _cachedBitmap?.Dispose();
+            _cachedSize = ClientSize;
+            _cachedBitmap = new Bitmap(ClientSize.Width, ClientSize.Height);
+            using var g = Graphics.FromImage(_cachedBitmap);
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            g.DrawImage(_sourceImage, new Rectangle(0, 0, ClientSize.Width, ClientSize.Height));
+        }
+
+        e.Graphics.DrawImageUnscaled(_cachedBitmap, 0, 0);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _cachedBitmap?.Dispose();
+            _cachedBitmap = null;
+        }
+        base.Dispose(disposing);
+    }
+}
+
 public static class UiTheme
 {
     // Modern Web SaaS Palette
@@ -47,12 +108,19 @@ public static class UiTheme
     public static readonly Color TextMain = Color.FromArgb(15, 23, 42);
     public static readonly Color TextMuted = Color.FromArgb(100, 116, 139);
 
-    public static Font BaseFont => new("Segoe UI", 9.5f, FontStyle.Regular);
-    public static Font BoldFont => new("Segoe UI", 9.5f, FontStyle.Bold);
-    public static Font SmallFont => new("Segoe UI", 8.5f, FontStyle.Regular);
-    public static Font PageTitleFont => new("Segoe UI", 13.5f, FontStyle.Bold);
-    public static Font SectionTitleFont => new("Segoe UI", 10.5f, FontStyle.Bold);
-    public static Font MonoFont => new("Consolas", 9.5f, FontStyle.Regular);
+    // Cached Fonts (no GDI handle churn on layout/paint)
+    public static readonly Font BaseFont = new("Segoe UI", 9.5f, FontStyle.Regular);
+    public static readonly Font BoldFont = new("Segoe UI", 9.5f, FontStyle.Bold);
+    public static readonly Font ButtonFont = new("Segoe UI", 9f, FontStyle.Bold);
+    public static readonly Font SmallFont = new("Segoe UI", 8.5f, FontStyle.Regular);
+    public static readonly Font PageTitleFont = new("Segoe UI", 13.5f, FontStyle.Bold);
+    public static readonly Font SectionTitleFont = new("Segoe UI", 10.5f, FontStyle.Bold);
+    public static readonly Font MonoFont = new("Consolas", 9.5f, FontStyle.Regular);
+
+    private static readonly Font NullCellFont = new("Segoe UI", 9f, FontStyle.Italic);
+    private static readonly Color NullCellFore = Color.FromArgb(148, 163, 184);
+    private static readonly Color NullCellBack = Color.FromArgb(248, 250, 252);
+    private static readonly Color NullCellSelFore = Color.FromArgb(100, 116, 139);
 
     public static Image? LoadAssetImage(string fileName)
     {
@@ -71,6 +139,19 @@ public static class UiTheme
         }
     }
 
+    public static void EnableDoubleBuffering(Control control)
+    {
+        typeof(Control)
+            .GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic)?
+            .SetValue(control, true, null);
+
+        if (control is SplitContainer sc)
+        {
+            EnableDoubleBuffering(sc.Panel1);
+            EnableDoubleBuffering(sc.Panel2);
+        }
+    }
+
     public static Button CreateButton(string text, Color backColor, int width = 140, int height = 34)
     {
         var hoverColor = GetHoverColor(backColor);
@@ -80,7 +161,7 @@ public static class UiTheme
             BackColor = backColor,
             ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            Font = ButtonFont,
             Width = width,
             Height = height,
             Cursor = Cursors.Hand,
@@ -102,7 +183,7 @@ public static class UiTheme
             BackColor = SoftBtnBg,
             ForeColor = TextMain,
             FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            Font = ButtonFont,
             Width = width,
             Height = height,
             Cursor = Cursors.Hand,
@@ -135,8 +216,9 @@ public static class UiTheme
         }
     }
 
-    public static Panel CreateCard(Padding? padding = null, int cornerRadius = 10)
+    public static Panel CreateCard(Padding? padding = null, int cornerRadius = 8)
     {
+        // Fast crisp card without per-paint GDI Region clipping on child DataGridViews
         var panel = new DoubleBufferedPanel
         {
             BackColor = CardBg,
@@ -146,31 +228,25 @@ public static class UiTheme
         {
             if (panel.Width < 6 || panel.Height < 6)
                 return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             var rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
-            using var path = CreateRoundedRectPath(rect, cornerRadius);
             using var pen = new Pen(BorderColor, 1);
-            e.Graphics.DrawPath(pen, path);
-        };
-        panel.SizeChanged += (_, _) =>
-        {
-            if (panel.Width >= 6 && panel.Height >= 6)
-            {
-                using var path = CreateRoundedRectPath(new Rectangle(0, 0, panel.Width, panel.Height), cornerRadius);
-                panel.Region = new Region(path);
-            }
+            e.Graphics.DrawRectangle(pen, rect);
         };
         return panel;
     }
 
     public static void ApplyRoundedRegion(Control control, int radius)
     {
+        Size lastSize = Size.Empty;
         void UpdateRegion()
         {
-            if (control.Width < 4 || control.Height < 4)
+            if (control.Width < 4 || control.Height < 4 || control.Size == lastSize)
                 return;
+            lastSize = control.Size;
             using var path = CreateRoundedRectPath(new Rectangle(0, 0, control.Width, control.Height), radius);
+            var old = control.Region;
             control.Region = new Region(path);
+            old?.Dispose();
         }
 
         UpdateRegion();
@@ -206,9 +282,7 @@ public static class UiTheme
 
     public static void StyleGrid(DataGridView grid)
     {
-        typeof(DataGridView)
-            .GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic)?
-            .SetValue(grid, true, null);
+        EnableDoubleBuffering(grid);
 
         grid.BackgroundColor = Color.White;
         grid.BorderStyle = BorderStyle.None;
@@ -231,6 +305,7 @@ public static class UiTheme
         grid.DefaultCellStyle.SelectionForeColor = TextMain;
         grid.DefaultCellStyle.Font = BaseFont;
         grid.DefaultCellStyle.Padding = new Padding(10, 4, 10, 4);
+        grid.DefaultCellStyle.NullValue = "NULL";
 
         grid.RowTemplate.Height = 36;
         grid.ColumnHeadersHeight = 40;
@@ -242,7 +317,25 @@ public static class UiTheme
         grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
         grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(241, 245, 249);
 
+        grid.CellFormatting -= OnGridCellFormatting;
+        grid.CellFormatting += OnGridCellFormatting;
         grid.DataError += (_, e) => { e.ThrowException = false; };
+    }
+
+    private static void OnGridCellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (e.Value is null || e.Value == DBNull.Value)
+        {
+            e.Value = "NULL";
+            e.FormattingApplied = true;
+            if (e.CellStyle is not null)
+            {
+                e.CellStyle.ForeColor = NullCellFore;
+                e.CellStyle.Font = NullCellFont;
+                e.CellStyle.BackColor = NullCellBack;
+                e.CellStyle.SelectionForeColor = NullCellSelFore;
+            }
+        }
     }
 
     public static void AutoFitGrid(DataGridView grid)
@@ -250,33 +343,41 @@ public static class UiTheme
         if (grid.Columns.Count == 0)
             return;
 
-        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
-        foreach (DataGridViewColumn col in grid.Columns)
+        grid.SuspendLayout();
+        try
         {
-            col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-        }
+            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
+            foreach (DataGridViewColumn col in grid.Columns)
+            {
+                col.AutoSizeMode = DataGridViewAutoSizeColumnsMode.None;
+            }
 
-        grid.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+            grid.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
 
-        int totalMeasured = 0;
-        var widths = new int[grid.Columns.Count];
-        for (int i = 0; i < grid.Columns.Count; i++)
-        {
-            int w = Math.Clamp(grid.Columns[i].Width + 18, 95, 360);
-            widths[i] = w;
-            grid.Columns[i].MinimumWidth = 80;
-            grid.Columns[i].Width = w;
-            totalMeasured += w;
-        }
-
-        int available = grid.ClientSize.Width - 20;
-        if (available > 0 && totalMeasured < available)
-        {
+            int totalMeasured = 0;
+            var widths = new int[grid.Columns.Count];
             for (int i = 0; i < grid.Columns.Count; i++)
             {
-                grid.Columns[i].FillWeight = Math.Max(20, widths[i]);
-                grid.Columns[i].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                int w = Math.Clamp(grid.Columns[i].Width + 18, 95, 360);
+                widths[i] = w;
+                grid.Columns[i].MinimumWidth = 80;
+                grid.Columns[i].Width = w;
+                totalMeasured += w;
             }
+
+            int available = grid.ClientSize.Width - 20;
+            if (available > 0 && totalMeasured < available)
+            {
+                for (int i = 0; i < grid.Columns.Count; i++)
+                {
+                    grid.Columns[i].FillWeight = Math.Max(20, widths[i]);
+                    grid.Columns[i].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                }
+            }
+        }
+        finally
+        {
+            grid.ResumeLayout(false);
         }
     }
 

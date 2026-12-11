@@ -246,6 +246,17 @@ public sealed class DatabaseService
         return columns;
     }
 
+    public async Task<Dictionary<string, List<ColumnMetadata>>> GetAllTablesWithColumnsAsync(string schema)
+    {
+        var result = new Dictionary<string, List<ColumnMetadata>>(StringComparer.OrdinalIgnoreCase);
+        var tables = await GetTablesAsync(schema);
+        foreach (var table in tables)
+        {
+            result[table] = await GetColumnsAsync(schema, table);
+        }
+        return result;
+    }
+
     public async Task<DataTable> LoadTableDataAsync(
         string schema,
         string table,
