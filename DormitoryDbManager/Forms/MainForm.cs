@@ -71,7 +71,6 @@ public sealed class MainForm : Form
 
     // Page 6: Backup & Restore
     private readonly TextBox _txtPgBackupPath = new();
-    private readonly ComboBox _cmbPgRestoreTable = new();
     private readonly TextBox _txtSnapshotPath = new();
     private readonly DataGridView _gridSnapshotTables = new();
     private readonly TextBox _txtBackupLog = new();
@@ -86,7 +85,7 @@ public sealed class MainForm : Form
         _db = new DatabaseService(initialSettings);
         _queryRepo = new QueryRepository();
 
-        Text = "АИС «Общежитие» — PostgreSQL Studio";
+        Text = "PostgreSQL Studio";
         Size = new Size(1380, 880);
         MinimumSize = new Size(1100, 720);
         StartPosition = FormStartPosition.CenterScreen;
@@ -136,7 +135,7 @@ public sealed class MainForm : Form
 
         brandPanel.Controls.Add(new Label
         {
-            Text = "АИС «Общежитие»",
+            Text = "PostgreSQL Studio",
             ForeColor = Color.White,
             BackColor = Color.Transparent,
             Font = new Font("Segoe UI", 13.5f, FontStyle.Bold),
@@ -145,7 +144,7 @@ public sealed class MainForm : Form
         });
         brandPanel.Controls.Add(new Label
         {
-            Text = "PostgreSQL Studio",
+            Text = "База данных «Общежитие»",
             ForeColor = Color.FromArgb(191, 219, 254),
             BackColor = Color.Transparent,
             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
@@ -1070,13 +1069,12 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6
+            RowCount = 5
         };
         pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        pgLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
         pgLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         pgLayout.Controls.Add(new Label
@@ -1123,31 +1121,11 @@ public sealed class MainForm : Form
         pgFileRow.Controls.Add(btnPickPg);
         pgLayout.Controls.Add(pgFileRow, 0, 3);
 
-        var pgTableRow = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 6, 0, 0) };
-        pgTableRow.Controls.Add(new Label
-        {
-            Text = "Таблица (можно ввести имя удалённой):",
-            Dock = DockStyle.Left,
-            Width = 248,
-            TextAlign = ContentAlignment.MiddleLeft
-        });
-        _cmbPgRestoreTable.Dock = DockStyle.Fill;
-        _cmbPgRestoreTable.DropDownStyle = ComboBoxStyle.DropDown;
-        pgTableRow.Controls.Add(_cmbPgRestoreTable);
-        pgTableRow.Controls.SetChildIndex(_cmbPgRestoreTable, 0);
-        pgLayout.Controls.Add(pgTableRow, 0, 4);
-
-        var pgRestoreRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 10, 0, 0) };
-        var btnRestoreFullPg = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 175, 34);
-        var btnRestoreTablePg = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 175, 34);
-        var btnRestoreRowsPg = UiTheme.CreateSecondaryButton("Только строки (-a)", 155, 34);
+        var pgRestoreRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(0, 12, 0, 0) };
+        var btnRestoreFullPg = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 210, 38);
         btnRestoreFullPg.Click += async (_, _) => await RestorePgFullAsync();
-        btnRestoreTablePg.Click += async (_, _) => await RestorePgTableAsync(dataOnly: false);
-        btnRestoreRowsPg.Click += async (_, _) => await RestorePgTableAsync(dataOnly: true);
         pgRestoreRow.Controls.Add(btnRestoreFullPg);
-        pgRestoreRow.Controls.Add(btnRestoreTablePg);
-        pgRestoreRow.Controls.Add(btnRestoreRowsPg);
-        pgLayout.Controls.Add(pgRestoreRow, 0, 5);
+        pgLayout.Controls.Add(pgRestoreRow, 0, 4);
 
         pgCard.Controls.Add(pgLayout);
         pgWrap.Controls.Add(pgCard);
@@ -1185,17 +1163,9 @@ public sealed class MainForm : Form
         _gridSnapshotTables.Columns.Add("Cols", "Полей");
         _gridSnapshotTables.Columns.Add("Rows", "Строк");
 
-        var snapActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true, Padding = new Padding(0, 10, 0, 0) };
-        var btnSnapRestoreTable = UiTheme.CreateButton("Восстановить таблицу", UiTheme.PrimaryBtn, 165, 34);
-        var btnSnapRestoreRows = UiTheme.CreateButton("Выбрать строки...", UiTheme.SuccessBtn, 150, 34);
-        var btnSnapRestoreAll = UiTheme.CreateButton("Всю БД", UiTheme.DangerBtn, 95, 34);
-
-        btnSnapRestoreTable.Click += async (_, _) => await RestoreSnapshotTableAsync();
-        btnSnapRestoreRows.Click += async (_, _) => await RestoreSnapshotRowsAsync();
+        var snapActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, WrapContents = false, Padding = new Padding(0, 10, 0, 0) };
+        var btnSnapRestoreAll = UiTheme.CreateButton("Восстановить всю БД", UiTheme.DangerBtn, 210, 38);
         btnSnapRestoreAll.Click += async (_, _) => await RestoreSnapshotAllAsync();
-
-        snapActions.Controls.Add(btnSnapRestoreTable);
-        snapActions.Controls.Add(btnSnapRestoreRows);
         snapActions.Controls.Add(btnSnapRestoreAll);
 
         snapCard.Controls.Add(_gridSnapshotTables);
@@ -1317,14 +1287,12 @@ public sealed class MainForm : Form
             _cmbDataTable.Items.Clear();
             _lstStructTables.Items.Clear();
             _cmbBuilderTable.Items.Clear();
-            _cmbPgRestoreTable.Items.Clear();
 
             foreach (var t in tables)
             {
                 _cmbDataTable.Items.Add(t);
                 _lstStructTables.Items.Add(t);
                 _cmbBuilderTable.Items.Add(t);
-                _cmbPgRestoreTable.Items.Add(t);
             }
 
             if (tables.Count > 0)
@@ -1333,7 +1301,6 @@ public sealed class MainForm : Form
                 _cmbDataTable.SelectedIndex = dataIdx >= 0 ? dataIdx : 0;
                 _lstStructTables.SelectedIndex = 0;
                 _cmbBuilderTable.SelectedIndex = 0;
-                _cmbPgRestoreTable.SelectedIndex = 0;
             }
             else
             {
@@ -2140,50 +2107,6 @@ public sealed class MainForm : Form
         }
     }
 
-    private async Task RestorePgTableAsync(bool dataOnly)
-    {
-        if (!_isConnected || string.IsNullOrWhiteSpace(_txtPgBackupPath.Text))
-            return;
-
-        var tableName = _cmbPgRestoreTable.Text.Trim();
-        if (string.IsNullOrWhiteSpace(tableName))
-        {
-            MessageBox.Show(this, "Укажите имя таблицы для восстановления.", "Восстановление таблицы",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
-        var modeText = dataOnly ? "строк таблицы (-a)" : "структуры и данных таблицы";
-        if (MessageBox.Show(this, $"Восстановить {modeText} «{tableName}» из файла backup?",
-            "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-            return;
-
-        try
-        {
-            Cursor = Cursors.WaitCursor;
-            await _backupService.RestoreTablePgBackupAsync(
-                _db.Settings,
-                _txtPgBackupPath.Text.Trim(),
-                _db.Settings.Schema,
-                tableName,
-                dataOnly);
-            await ReloadSchemaObjectsAsync();
-            AppendBackupLog($"[pg_restore] Восстановление {modeText} «{tableName}» завершено.");
-            SetStatus($"Восстановлена таблица «{tableName}»");
-            MessageBox.Show(this, $"Восстановление «{tableName}» выполнено.", "Восстановление",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            AppendBackupLog($"[pg_restore ОШИБКА] {ex.Message}");
-            UiTheme.ShowError(this, "Ошибка восстановления таблицы", ex);
-        }
-        finally
-        {
-            Cursor = Cursors.Default;
-        }
-    }
-
     private async Task CreateJsonSnapshotAsync()
     {
         if (!_isConnected)
@@ -2251,95 +2174,6 @@ public sealed class MainForm : Form
             _gridSnapshotTables.Rows.Add(t.TableName, t.Columns.Count, t.Rows.Count);
 
         UiTheme.AutoFitGrid(_gridSnapshotTables);
-    }
-
-    private TableBackupSnapshot? GetSelectedSnapshotTable()
-    {
-        if (_loadedSnapshot is null || _gridSnapshotTables.CurrentRow is null)
-            return null;
-        int idx = _gridSnapshotTables.CurrentRow.Index;
-        if (idx < 0 || idx >= _loadedSnapshot.Tables.Count)
-            return null;
-        return _loadedSnapshot.Tables[idx];
-    }
-
-    private async Task RestoreSnapshotTableAsync()
-    {
-        if (!_isConnected)
-            return;
-
-        var tblSnap = GetSelectedSnapshotTable();
-        if (tblSnap is null)
-        {
-            MessageBox.Show(this, "Сначала выберите таблицу в загруженном снимке.", "Восстановление таблицы",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
-        if (MessageBox.Show(this,
-            $"Восстановить таблицу «{tblSnap.TableName}» (структура + {tblSnap.Rows.Count} строк) из снимка?",
-            "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-            return;
-
-        try
-        {
-            Cursor = Cursors.WaitCursor;
-            int rows = await _backupService.RestoreTableFromSnapshotAsync(
-                _db, tblSnap, _db.Settings.Schema, recreateTable: true);
-            await ReloadSchemaObjectsAsync();
-            AppendBackupLog($"[JSON-снимок] Таблица «{tblSnap.TableName}» восстановлена (строк: {rows}).");
-            SetStatus($"Таблица «{tblSnap.TableName}» восстановлена");
-            MessageBox.Show(this, $"Таблица «{tblSnap.TableName}» восстановлена. Строк: {rows}.",
-                "Восстановление завершено", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            AppendBackupLog($"[JSON-снимок ОШИБКА] {ex.Message}");
-            UiTheme.ShowError(this, "Ошибка восстановления таблицы из снимка", ex);
-        }
-        finally
-        {
-            Cursor = Cursors.Default;
-        }
-    }
-
-    private async Task RestoreSnapshotRowsAsync()
-    {
-        if (!_isConnected)
-            return;
-
-        var tblSnap = GetSelectedSnapshotTable();
-        if (tblSnap is null)
-        {
-            MessageBox.Show(this, "Сначала выберите таблицу в загруженном снимке.", "Восстановление строк",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-
-        using var dlg = new RestoreRowsDialog(tblSnap);
-        if (dlg.ShowDialog(this) != DialogResult.OK)
-            return;
-
-        try
-        {
-            Cursor = Cursors.WaitCursor;
-            int rows = await _backupService.RestoreRowsFromSnapshotAsync(
-                _db, tblSnap, _db.Settings.Schema, dlg.SelectedRows);
-            await LoadSelectedTableDataAsync();
-            AppendBackupLog($"[JSON-снимок] В таблицу «{tblSnap.TableName}» восстановлено строк: {rows}.");
-            SetStatus($"Восстановлено строк: {rows}");
-            MessageBox.Show(this, $"Восстановлено строк: {rows} (дубликаты по PK пропущены).",
-                "Восстановление строк", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            AppendBackupLog($"[JSON-снимок ОШИБКА] {ex.Message}");
-            UiTheme.ShowError(this, "Ошибка восстановления строк", ex);
-        }
-        finally
-        {
-            Cursor = Cursors.Default;
-        }
     }
 
     private async Task RestoreSnapshotAllAsync()

@@ -26,7 +26,7 @@ public sealed class CreateTableDialog : Form
     {
         _existingTables = existingTables;
 
-        Text = "Создание новой таблицы";
+        Text = "PostgreSQL Studio — Создание новой таблицы";
         Size = new Size(920, 640);
         MinimumSize = new Size(800, 560);
         StartPosition = FormStartPosition.CenterParent;
@@ -227,14 +227,16 @@ public sealed class CreateTableDialog : Form
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 56,
+            Height = 64,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(16, 10, 16, 10),
+            Padding = new Padding(16, 13, 18, 13),
             BackColor = Color.White
         };
 
-        var btnCreate = UiTheme.CreateButton("Создать таблицу", UiTheme.SuccessBtn, 160, 36);
-        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
+        var btnCreate = UiTheme.CreateButton("Создать таблицу", UiTheme.SuccessBtn, 160, 38);
+        btnCreate.Margin = new Padding(10, 0, 0, 0);
+        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 100, 38);
+        btnCancel.Margin = new Padding(0);
         btnCreate.Click += OnCreateClick;
         btnCancel.Click += (_, _) =>
         {

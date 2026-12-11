@@ -14,7 +14,7 @@ internal static class Program
         {
             MessageBox.Show(
                 args.Exception.Message,
-                "Ошибка приложения",
+                "PostgreSQL Studio — Ошибка",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
         };

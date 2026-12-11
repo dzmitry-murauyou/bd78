@@ -26,9 +26,9 @@ public sealed class ConnectionDialog : Form
     {
         ResultSettings = initialSettings.Clone();
 
-        Text = "Подключение к PostgreSQL";
-        Size = new Size(580, 565);
-        MinimumSize = new Size(540, 530);
+        Text = "PostgreSQL Studio — Подключение";
+        Size = new Size(580, 575);
+        MinimumSize = new Size(540, 540);
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -70,7 +70,7 @@ public sealed class ConnectionDialog : Form
         });
         header.Controls.Add(new Label
         {
-            Text = "АИС «Общежитие»",
+            Text = "PostgreSQL Studio",
             ForeColor = Color.White,
             BackColor = Color.Transparent,
             Font = new Font("Segoe UI", 16f, FontStyle.Bold),
@@ -172,15 +172,23 @@ public sealed class ConnectionDialog : Form
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 58,
+            Height = 64,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(16, 10, 16, 10),
+            Padding = new Padding(16, 13, 18, 13),
             BackColor = Color.White
         };
+        footer.Paint += (_, e) =>
+        {
+            using var pen = new Pen(UiTheme.BorderColor, 1);
+            e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0);
+        };
 
-        _btnConnect = UiTheme.CreateButton("Подключиться", UiTheme.SuccessBtn, 145, 36);
-        _btnTest = UiTheme.CreateSecondaryButton("Проверить связь", 145, 36);
-        _btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
+        _btnConnect = UiTheme.CreateButton("Подключиться", UiTheme.SuccessBtn, 145, 38);
+        _btnConnect.Margin = new Padding(10, 0, 0, 0);
+        _btnTest = UiTheme.CreateSecondaryButton("Проверить связь", 145, 38);
+        _btnTest.Margin = new Padding(10, 0, 0, 0);
+        _btnCancel = UiTheme.CreateSecondaryButton("Отмена", 100, 38);
+        _btnCancel.Margin = new Padding(0);
 
         _btnConnect.Click += async (_, _) => await OnConnectAsync();
         _btnTest.Click += async (_, _) => await OnTestAsync();

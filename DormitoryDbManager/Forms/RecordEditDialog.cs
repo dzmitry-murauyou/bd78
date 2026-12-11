@@ -9,7 +9,6 @@ public sealed class RecordEditDialog : Form
     private readonly List<ColumnMetadata> _columns;
     private readonly bool _isEditMode;
     private readonly Dictionary<string, Control> _inputs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, CheckBox> _nullChecks = new(StringComparer.OrdinalIgnoreCase);
 
     public Dictionary<string, object?> CollectedValues { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -22,10 +21,10 @@ public sealed class RecordEditDialog : Form
         _isEditMode = initialValues is not null;
 
         Text = _isEditMode
-            ? $"Редактирование записи — {tableName}"
-            : $"Новая запись — {tableName}";
-        Size = new Size(640, Math.Min(700, Math.Max(360, 190 + columns.Count * 50)));
-        MinimumSize = new Size(560, 340);
+            ? $"PostgreSQL Studio — Редактирование ({tableName})"
+            : $"PostgreSQL Studio — Новая запись ({tableName})";
+        Size = new Size(640, Math.Min(720, Math.Max(380, 200 + columns.Count * 50)));
+        MinimumSize = new Size(540, 360);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UiTheme.PageBg;
         Font = UiTheme.BaseFont;
@@ -33,26 +32,35 @@ public sealed class RecordEditDialog : Form
         var header = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 56,
+            Height = 62,
             BackColor = UiTheme.SidebarBg,
             Padding = new Padding(18, 10, 18, 10)
         };
         header.Controls.Add(new Label
         {
-            Text = Text,
+            Text = _isEditMode
+                ? $"Редактирование записи — {tableName}"
+                : $"Новая запись — {tableName} (пустое поле = NULL)",
             ForeColor = Color.White,
             Font = UiTheme.PageTitleFont,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft
         });
 
-        var bodyWrap = new Panel
+        var bodyWrap = new DoubleBufferedPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14)
+            Padding = new Padding(14),
+            BackColor = UiTheme.PageBg
         };
+        var bgImg = UiTheme.LoadAssetImage("app_bg.png");
+        if (bgImg is not null)
+        {
+            bodyWrap.BackgroundImage = bgImg;
+            bodyWrap.BackgroundImageLayout = ImageLayout.Stretch;
+        }
 
-        var card = UiTheme.CreateCard(new Padding(14));
+        var card = UiTheme.CreateCard(new Padding(16));
         card.Dock = DockStyle.Fill;
 
         var scroll = new Panel
@@ -65,11 +73,10 @@ public sealed class RecordEditDialog : Form
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            ColumnCount = 3
+            ColumnCount = 2
         };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 215));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
 
         int row = 0;
         foreach (var col in _columns)
@@ -105,7 +112,8 @@ public sealed class RecordEditDialog : Form
                 var cb = new ComboBox
                 {
                     Anchor = AnchorStyles.Left | AnchorStyles.Right,
-                    DropDownStyle = ComboBoxStyle.DropDownList
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    Margin = new Padding(0, 10, 0, 10)
                 };
                 cb.Items.AddRange(new object[] { "", "true", "false" });
                 if (existing is bool b)
@@ -118,7 +126,8 @@ public sealed class RecordEditDialog : Form
             {
                 var tb = new TextBox
                 {
-                    Anchor = AnchorStyles.Left | AnchorStyles.Right
+                    Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                    Margin = new Padding(0, 10, 0, 10)
                 };
                 if (existing is not null && existing != DBNull.Value)
                 {
@@ -130,11 +139,19 @@ public sealed class RecordEditDialog : Form
                 }
                 else if (col.UdtName.Equals("date", StringComparison.OrdinalIgnoreCase))
                 {
-                    tb.PlaceholderText = "ГГГГ-ММ-ДД (напр. 2026-03-15)";
+                    tb.PlaceholderText = col.IsNullable
+                        ? "ГГГГ-ММ-ДД (пусто = NULL)"
+                        : "ГГГГ-ММ-ДД (напр. 2026-03-15)";
                 }
                 else if (col.DataType.Contains("timestamp", StringComparison.OrdinalIgnoreCase))
                 {
-                    tb.PlaceholderText = "ГГГГ-ММ-ДД ЧЧ:ММ:СС";
+                    tb.PlaceholderText = col.IsNullable
+                        ? "ГГГГ-ММ-ДД ЧЧ:ММ:СС (пусто = NULL)"
+                        : "ГГГГ-ММ-ДД ЧЧ:ММ:СС";
+                }
+                else if (col.IsNullable)
+                {
+                    tb.PlaceholderText = "Пусто = NULL";
                 }
 
                 if (_isEditMode && col.IsPrimaryKey)
@@ -145,29 +162,10 @@ public sealed class RecordEditDialog : Form
                 inputControl = tb;
             }
 
-            var chkNull = new CheckBox
-            {
-                Text = "NULL",
-                Dock = DockStyle.Fill,
-                Padding = new Padding(8, 0, 0, 0),
-                Enabled = col.IsNullable && !(_isEditMode && col.IsPrimaryKey) && !(!_isEditMode && col.IsAutoGenerated),
-                Checked = _isEditMode && (existing is null || existing == DBNull.Value) && col.IsNullable
-            };
-
-            chkNull.CheckedChanged += (_, _) =>
-            {
-                inputControl.Enabled = !chkNull.Checked && !(!_isEditMode && col.IsAutoGenerated);
-            };
-
-            if (chkNull.Checked)
-                inputControl.Enabled = false;
-
             _inputs[col.Name] = inputControl;
-            _nullChecks[col.Name] = chkNull;
 
             grid.Controls.Add(lbl, 0, row);
             grid.Controls.Add(inputControl, 1, row);
-            grid.Controls.Add(chkNull, 2, row);
             row++;
         }
 
@@ -178,14 +176,23 @@ public sealed class RecordEditDialog : Form
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 56,
+            Height = 64,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(16, 10, 16, 10),
-            BackColor = Color.White
+            Padding = new Padding(16, 13, 18, 13),
+            BackColor = Color.White,
+            WrapContents = false
+        };
+        footer.Paint += (_, e) =>
+        {
+            using var pen = new Pen(UiTheme.BorderColor, 1);
+            e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0);
         };
 
-        var btnSave = UiTheme.CreateButton(_isEditMode ? "Сохранить изменения" : "Добавить запись", UiTheme.SuccessBtn, 175, 36);
-        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
+        var btnSave = UiTheme.CreateButton(_isEditMode ? "Сохранить" : "Добавить запись", UiTheme.SuccessBtn, 165, 38);
+        btnSave.Margin = new Padding(10, 0, 0, 0);
+
+        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 110, 38);
+        btnCancel.Margin = new Padding(0);
 
         btnSave.Click += OnSaveClick;
         btnCancel.Click += (_, _) =>
@@ -231,13 +238,6 @@ public sealed class RecordEditDialog : Form
                 if (!_isEditMode && col.IsAutoGenerated)
                     continue;
 
-                var isNullChecked = _nullChecks[col.Name].Checked;
-                if (isNullChecked)
-                {
-                    CollectedValues[col.Name] = null;
-                    continue;
-                }
-
                 var raw = _inputs[col.Name] switch
                 {
                     ComboBox cb => cb.SelectedItem?.ToString(),
@@ -247,7 +247,7 @@ public sealed class RecordEditDialog : Form
 
                 if (string.IsNullOrWhiteSpace(raw))
                 {
-                    if (!_isEditMode && (!string.IsNullOrWhiteSpace(col.ColumnDefault) || col.IsNullable))
+                    if (!_isEditMode && !string.IsNullOrWhiteSpace(col.ColumnDefault))
                         continue;
 
                     if (col.IsNullable)

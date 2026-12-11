@@ -14,7 +14,7 @@ public sealed class SaveQueryDialog : Form
 
     public SaveQueryDialog(string defaultTitle = "", string defaultDescription = "")
     {
-        Text = "Сохранение запроса";
+        Text = "PostgreSQL Studio — Сохранение запроса";
         Size = new Size(510, 350);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -76,14 +76,16 @@ public sealed class SaveQueryDialog : Form
         var footer = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 56,
+            Height = 64,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(16, 10, 16, 10),
+            Padding = new Padding(16, 13, 18, 13),
             BackColor = Color.White
         };
 
-        var btnSave = UiTheme.CreateButton("Сохранить", UiTheme.SuccessBtn, 125, 36);
-        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 96, 36);
+        var btnSave = UiTheme.CreateButton("Сохранить", UiTheme.SuccessBtn, 125, 38);
+        btnSave.Margin = new Padding(10, 0, 0, 0);
+        var btnCancel = UiTheme.CreateSecondaryButton("Отмена", 100, 38);
+        btnCancel.Margin = new Padding(0);
         btnSave.Click += (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(QueryTitle))
