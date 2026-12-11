@@ -345,7 +345,7 @@ public sealed class RecordEditDialog : Form
                     }
 
                     bool isTs = _isTimestampCol.TryGetValue(col.Name, out var ts) && ts;
-                    CollectedValues[col.Name] = isTs ? dtp.Value : DateOnly.FromDateTime(dtp.Value);
+                    CollectedValues[col.Name] = isTs ? (object)dtp.Value : DateOnly.FromDateTime(dtp.Value);
                     continue;
                 }
 

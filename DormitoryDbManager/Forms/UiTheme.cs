@@ -349,7 +349,7 @@ public static class UiTheme
             grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
             foreach (DataGridViewColumn col in grid.Columns)
             {
-                col.AutoSizeMode = DataGridViewAutoSizeColumnsMode.None;
+                col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
             }
 
             grid.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
